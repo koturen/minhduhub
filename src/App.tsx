@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, type ReactNode } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import Header from './components/layout/Header';
 import Sidebar from './components/layout/Sidebar';
 import Footer from './components/layout/Footer';
@@ -14,6 +14,7 @@ const ImageDetailPage = lazy(() => import('./pages/ImageDetailPage'));
 const UploadPage = lazy(() => import('./pages/UploadPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const EscapeGamePage = lazy(() => import('./pages/EscapeGamePage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 function ErrorFallback() {
@@ -34,6 +35,11 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
 
 export default function App() {
   const { t } = useI18n();
+  const { pathname } = useLocation();
+  // The game is fullscreen and replaces the site chrome.
+  if (pathname.startsWith('/escape-from-minhdu')) {
+    return <Suspense fallback={<div className="fixed inset-0 z-[200] bg-black" />}><EscapeGamePage /></Suspense>;
+  }
   return (
     <div className="flex min-h-screen flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-accent focus:p-2 focus:text-black">{t('app.skip')}</a>

@@ -1,0 +1,6 @@
+ESCAPE FROM MINH ĐÙ - ảnh khuôn mặt nhân vật
+=============================================
+Đặt ảnh khuôn mặt vào thư mục này với tên:  minhdu.png  (hoặc minhdu.jpg / .jpeg / .webp)
+- Nên dùng PNG nền trong suốt (cắt riêng khuôn mặt), tỉ lệ dọc khoảng 3:4, cỡ ~512x640.
+- Nếu không có tệp, game dùng khuôn mặt hoạt hình vẽ sẵn.
+- Chỉ dùng ảnh của người đã đồng ý được xuất hiện trong game.

@@ -13,6 +13,7 @@ export const en: Record<string, string> = {
   'nav.latest': 'Latest uploads',
   'nav.gallery': 'Image gallery',
   'nav.upload': 'Upload',
+  'nav.game': 'Horror game',
   'nav.login': 'Log in',
   'nav.register': 'Sign up',
   'nav.logout': 'Log out',

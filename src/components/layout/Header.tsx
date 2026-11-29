@@ -20,6 +20,7 @@ export default function Header() {
     { to: '/', label: t('nav.home'), end: true },
     { to: '/videos', label: t('nav.videos') },
     { to: '/images', label: t('nav.images') },
+    { to: '/escape-from-minhdu', label: t('nav.game') },
   ];
 
   const submit = (e: FormEvent) => {

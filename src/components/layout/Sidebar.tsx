@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Clock, Film, Home, Image as ImageIcon, PanelLeftClose, PanelLeftOpen, Upload } from 'lucide-react';
+import { Clock, Film, Gamepad2, Home, Image as ImageIcon, PanelLeftClose, PanelLeftOpen, Upload } from 'lucide-react';
 import { useI18n } from '../../i18n';
 
 const KEY = 'minhduhub:sidebar-collapsed';
@@ -22,6 +22,7 @@ export default function Sidebar() {
     { to: '/videos', label: t('nav.videos'), icon: Film },
     { to: '/images', label: t('nav.gallery'), icon: ImageIcon },
     { to: '/upload', label: t('nav.upload'), icon: Upload },
+    { to: '/escape-from-minhdu', label: t('nav.game'), icon: Gamepad2 },
   ];
   return (
     <aside className={`sticky top-14 hidden h-[calc(100vh-3.5rem)] shrink-0 flex-col gap-1 border-r border-line bg-surface p-2 transition-[width] lg:flex ${collapsed ? 'w-14' : 'w-52'}`}>

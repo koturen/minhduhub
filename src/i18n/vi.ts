@@ -13,6 +13,7 @@ export const vi: Record<string, string> = {
   'nav.latest': 'Mới tải lên',
   'nav.gallery': 'Thư viện ảnh',
   'nav.upload': 'Tải lên',
+  'nav.game': 'Game kinh dị',
   'nav.login': 'Đăng nhập',
   'nav.register': 'Đăng ký',
   'nav.logout': 'Đăng xuất',
