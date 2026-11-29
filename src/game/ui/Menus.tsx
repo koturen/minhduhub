@@ -25,9 +25,9 @@ export function MainMenu() {
         <Title />
         {screen === 'main' && (
           <nav aria-label="Menu chính" className="space-y-3">
-            <button className="menu-btn" onClick={() => void startGame()}>PLAY</button>
-            <button className="menu-btn" onClick={() => setScreen('howto')}>HOW TO PLAY</button>
-            <button className="menu-btn" onClick={() => setScreen('settings')}>SETTINGS</button>
+            <button className="menu-btn" onClick={() => void startGame()}>CHƠI</button>
+            <button className="menu-btn" onClick={() => setScreen('howto')}>CÁCH CHƠI</button>
+            <button className="menu-btn" onClick={() => setScreen('settings')}>CÀI ĐẶT</button>
             <button className="menu-btn" onClick={() => setScreen('credits')}>CREDITS</button>
             <a href="#/" className="block pt-2 text-center text-xs text-zinc-500 hover:text-zinc-300">← Về MinhDuHub</a>
             <p className="text-center text-xs text-zinc-500">
@@ -55,7 +55,7 @@ function Panel({ title, onBack, children }: { title: string; onBack: () => void;
 
 export function HowToPlay({ onBack }: { onBack: () => void }) {
   return (
-    <Panel title="HOW TO PLAY" onBack={onBack}>
+    <Panel title="CÁCH CHƠI" onBack={onBack}>
       <p>Bạn bị kẹt trong ngôi trường bỏ hoang. Minh Đù đang tuần tra. <b>Không thể đánh trả – chỉ có thể trốn và chạy.</b></p>
       <ul className="space-y-1 text-zinc-300">
         <li><b>WASD</b> di chuyển · <b>Chuột</b> nhìn · <b>Shift</b> chạy · <b>Ctrl / C</b> khom</li>
@@ -87,7 +87,7 @@ export function SettingsPanel({ onBack }: { onBack: () => void }) {
   const set = useGameStore((s) => s.setSettings);
   const row = 'flex items-center justify-between gap-3';
   return (
-    <Panel title="SETTINGS" onBack={onBack}>
+    <Panel title="CÀI ĐẶT" onBack={onBack}>
       <div className={row}>
         <span>Đồ họa</span>
         <div className="flex gap-1">
