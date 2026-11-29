@@ -77,7 +77,7 @@ export function Credits({ onBack }: { onBack: () => void }) {
     <Panel title="CREDITS" onBack={onBack}>
       <p>ESCAPE FROM MINH ĐÙ – một trò chơi nhỏ trên MinhDuHub.</p>
       <p className="text-zinc-400">Dựng bằng React, Three.js, React Three Fiber và Zustand. Toàn bộ âm thanh được tổng hợp bằng Web Audio API; bản đồ và texture được tạo bằng mã – không dùng asset bên ngoài.</p>
-      <p className="text-zinc-400">Khuôn mặt nhân vật lấy từ tệp ảnh do nhà phát triển cung cấp (<code>public/minhdu.png</code>).</p>
+      <p className="text-zinc-400">Hình ảnh nhân vật Minh Đù lấy từ tệp ảnh do nhà phát triển cung cấp (<code>public/minhdu.png</code>).</p>
     </Panel>
   );
 }

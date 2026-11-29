@@ -7,7 +7,7 @@ export function Jumpscare() {
   const face = useGameStore((s) => s.faceUrl);
   return (
     <div className="pointer-events-none absolute inset-0 z-50 overflow-hidden bg-black">
-      {face && <div className="absolute inset-0 grid place-items-center"><img src={face} alt="" className="jump-face h-[85vh] w-auto max-w-[95vw] object-contain" /></div>}
+      {face && <div className="absolute inset-0 grid place-items-center"><img src={face} alt="" className="jump-face h-[95vh] w-auto max-w-[98vw] object-contain" /></div>}
       <div className="flash-red absolute inset-0" />
     </div>
   );

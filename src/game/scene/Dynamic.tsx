@@ -37,45 +37,37 @@ export function Items({ engine }: { engine: GameEngine }) {
   );
 }
 
+/** Minh Đù is the whole supplied image drawn as a camera-facing sprite (no separate 3D body). */
 export function MinhDu({ engine }: { engine: GameEngine }) {
   const root = useRef<THREE.Group>(null);
-  const head = useRef<THREE.Mesh>(null);
-  const armL = useRef<THREE.Mesh>(null);
-  const armR = useRef<THREE.Mesh>(null);
-  const legs = useRef<THREE.Mesh>(null);
+  const sprite = useRef<THREE.Mesh>(null);
   const { camera } = useThree();
   const face = getFace();
-  const headW = face ? Math.min(1.25, Math.max(0.65, face.aspect)) * 0.95 : 0.8;
-  const px = useRef({ x: engine.ai.x, z: engine.ai.z });
+  const aspect = Math.min(2, Math.max(0.3, face?.aspect ?? 0.5));
+  const H = Math.min(2.15, 2.4 / aspect);
+  const W = H * aspect;
+  const prev = useRef({ x: engine.ai.x, z: engine.ai.z });
 
   useFrame(({ clock }) => {
     const ai = engine.ai;
-    if (!root.current) return;
-    root.current.position.set(ai.x, 0, ai.z);
-    root.current.rotation.y = ai.yaw + Math.PI;
-    const moved = Math.hypot(ai.x - px.current.x, ai.z - px.current.z);
-    px.current = { x: ai.x, z: ai.z };
+    const r = root.current, m = sprite.current;
+    if (!r || !m) return;
+    r.position.set(ai.x, 0, ai.z);
+    const moved = Math.hypot(ai.x - prev.current.x, ai.z - prev.current.z);
+    prev.current = { x: ai.x, z: ai.z };
     const t = clock.elapsedTime;
-    const swing = moved > 0.001 ? Math.sin(t * (ai.state === 'chase' ? 14 : 7)) * 0.5 : 0;
     const chase = ai.state === 'chase';
-    if (armL.current) armL.current.rotation.x = (chase ? -1.2 : 0) + swing;
-    if (armR.current) armR.current.rotation.x = (chase ? -1.2 : 0) - swing;
-    if (legs.current) legs.current.scale.y = 1 - Math.abs(swing) * 0.06;
-    if (head.current) {
-      head.current.rotation.y = Math.atan2(camera.position.x - ai.x, camera.position.z - ai.z) - root.current.rotation.y;
-      head.current.rotation.z = Math.sin(t * 1.3) * 0.05 + (chase ? Math.sin(t * 30) * 0.03 : 0);
-    }
+    const walking = moved > 0.001;
+    m.rotation.y = Math.atan2(camera.position.x - ai.x, camera.position.z - ai.z);
+    m.position.y = H / 2 + (walking ? Math.abs(Math.sin(t * (chase ? 12 : 6))) * 0.07 : 0);
+    m.rotation.z = Math.sin(t * (chase ? 10 : 3)) * (chase ? 0.06 : 0.025);
+    m.scale.setScalar(chase ? 1 + Math.sin(t * 22) * 0.018 : 1);
   });
-  const suit = <meshLambertMaterial color={0x150b0c} emissive={0x1a0000} />;
+
   return (
     <group ref={root}>
-      <mesh ref={legs} position={[0, 0.45, 0]}><boxGeometry args={[0.5, 0.9, 0.3]} />{suit}</mesh>
-      <mesh position={[0, 1.2, 0]}><boxGeometry args={[0.72, 0.95, 0.38]} />{suit}</mesh>
-      <mesh ref={armL} position={[-0.46, 1.5, 0]} geometry={useMemo(() => new THREE.BoxGeometry(0.17, 0.95, 0.2).translate(0, -0.42, 0), [])}>{suit}</mesh>
-      <mesh ref={armR} position={[0.46, 1.5, 0]} geometry={useMemo(() => new THREE.BoxGeometry(0.17, 0.95, 0.2).translate(0, -0.42, 0), [])}>{suit}</mesh>
-      <mesh position={[0, 1.75, 0]}><boxGeometry args={[0.16, 0.2, 0.16]} />{suit}</mesh>
-      <mesh ref={head} position={[0, 2.08, 0]}>
-        <planeGeometry args={[headW * 1.15, 1.15]} />
+      <mesh ref={sprite} position={[0, H / 2, 0]}>
+        <planeGeometry args={[W, H]} />
         <meshLambertMaterial map={face?.texture} emissiveMap={face?.texture} emissive={0x331414} side={THREE.DoubleSide} transparent alphaTest={0.05} />
       </mesh>
     </group>

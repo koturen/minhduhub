@@ -46,23 +46,32 @@ let current: FaceAsset | null = null;
 export const getFace = () => current;
 
 function fallbackFace(): FaceAsset {
-  const w = 256, h = 320;
+  // Placeholder full-body figure, used only when no /minhdu.* image is provided.
+  const w = 256, h = 512;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#0b0b0b'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#1a1010'; g.beginPath(); g.ellipse(w / 2, 120, 92, 108, 0, Math.PI, 0); g.fill(); // hair
-  g.fillStyle = '#d9c3a8'; g.beginPath(); g.ellipse(w / 2, 165, 84, 118, 0, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#1a1010'; g.beginPath(); g.ellipse(w / 2, 82, 92, 52, 0, Math.PI, 0); g.fill();
+  g.fillStyle = '#12090a';
+  g.fillRect(92, 350, 34, 160); g.fillRect(132, 350, 34, 160);            // legs
+  g.beginPath(); g.moveTo(66, 215); g.lineTo(190, 215); g.lineTo(178, 360); g.lineTo(78, 360); g.closePath(); g.fill(); // torso
+  g.fillRect(40, 220, 26, 150); g.fillRect(190, 220, 26, 150);            // arms
+  g.fillStyle = '#d9c3a8'; g.fillRect(36, 366, 30, 24); g.fillRect(190, 366, 30, 24); // hands
+  g.fillStyle = '#7f1d1d'; g.beginPath(); g.moveTo(120, 218); g.lineTo(136, 218); g.lineTo(142, 300); g.lineTo(128, 320); g.lineTo(114, 300); g.closePath(); g.fill(); // tie
+  const k = 0.68;
+  g.save(); g.translate(128 - 128 * k, 6); g.scale(k, k);
+  g.fillStyle = '#1a1010'; g.beginPath(); g.ellipse(128, 120, 92, 108, 0, Math.PI, 0); g.fill();
+  g.fillStyle = '#d9c3a8'; g.beginPath(); g.ellipse(128, 165, 84, 118, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#1a1010'; g.beginPath(); g.ellipse(128, 82, 92, 52, 0, Math.PI, 0); g.fill();
   g.fillStyle = '#fff'; for (const x of [92, 164]) { g.beginPath(); g.ellipse(x, 150, 24, 17, 0, 0, Math.PI * 2); g.fill(); }
   g.fillStyle = '#000'; for (const x of [96, 160]) { g.beginPath(); g.arc(x, 152, 9, 0, Math.PI * 2); g.fill(); }
   g.strokeStyle = '#5a1010'; g.lineWidth = 6; g.beginPath(); g.moveTo(70, 128); g.lineTo(112, 138); g.moveTo(186, 128); g.lineTo(144, 138); g.stroke();
-  g.fillStyle = '#6b0f12'; g.beginPath(); g.moveTo(80, 220); g.quadraticCurveTo(w / 2, 290, 176, 220); g.quadraticCurveTo(w / 2, 245, 80, 220); g.fill();
+  g.fillStyle = '#6b0f12'; g.beginPath(); g.moveTo(80, 220); g.quadraticCurveTo(128, 290, 176, 220); g.quadraticCurveTo(128, 245, 80, 220); g.fill();
   g.fillStyle = '#fff'; for (let i = 0; i < 6; i++) g.fillRect(92 + i * 14, 226 + Math.sin(i / 5 * Math.PI) * 10, 8, 9);
+  g.restore();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return { texture: t, url: c.toDataURL('image/png'), aspect: w / h, custom: false };
 }
 
-/** Looks for the developer's photo at /minhdu.(png|jpg|jpeg|webp); falls back to a drawn placeholder face. */
+/** Looks for the developer's full image at /minhdu.(png|jpg|jpeg|webp); falls back to a drawn placeholder face. */
 export function loadFace(): Promise<FaceAsset> {
   if (cached) return cached;
   const base = import.meta.env.BASE_URL;

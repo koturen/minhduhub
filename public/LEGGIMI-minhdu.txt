@@ -1,6 +1,9 @@
-ESCAPE FROM MINH ĐÙ - ảnh khuôn mặt nhân vật
-=============================================
-Đặt ảnh khuôn mặt vào thư mục này với tên:  minhdu.png  (hoặc minhdu.jpg / .jpeg / .webp)
-- Nên dùng PNG nền trong suốt (cắt riêng khuôn mặt), tỉ lệ dọc khoảng 3:4, cỡ ~512x640.
-- Nếu không có tệp, game dùng khuôn mặt hoạt hình vẽ sẵn.
-- Chỉ dùng ảnh của người đã đồng ý được xuất hiện trong game.
+ESCAPE FROM MINH ĐÙ - ảnh nhân vật
+==================================
+Đặt ảnh vào thư mục này với tên:  minhdu.png  (hoặc minhdu.jpg / .jpeg / .webp)
+- Game dùng CẢ BỨC ẢNH làm Minh Đù (hiện trong cảnh 3D, menu và jumpscare).
+- Tốt nhất là PNG nền trong suốt (cắt riêng nhân vật). Ảnh có nền sẽ hiện thành hình chữ nhật.
+- Ảnh toàn thân dọc (tỉ lệ ~1:2) trông giống một nhân vật đứng; ảnh vuông cũng được.
+- Cỡ gợi ý: cạnh dài khoảng 1024 px (đừng quá nặng, giữ dưới ~1 MB).
+- Nếu không có tệp, game dùng nhân vật hoạt hình vẽ sẵn.
+- Chỉ dùng ảnh của người đã đồng ý xuất hiện trong game.
