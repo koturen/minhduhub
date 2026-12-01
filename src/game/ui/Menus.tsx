@@ -123,13 +123,13 @@ export function PauseMenu() {
   return (
     <div className="absolute inset-0 z-30 grid place-items-center bg-black/80 p-4">
       <div className="w-full max-w-sm space-y-6">
-        <h2 className="font-horror text-center text-5xl text-red-600">PAUSED</h2>
+        <h2 className="font-horror text-center text-5xl text-red-600">TẠM DỪNG</h2>
         {screen === 'settings' ? <SettingsPanel onBack={() => setScreen('main')} /> : (
           <nav aria-label="Menu tạm dừng" className="space-y-3">
-            <button className="menu-btn" onClick={resumeGame}>RESUME</button>
-            <button className="menu-btn" onClick={() => void startGame()}>RESTART</button>
-            <button className="menu-btn" onClick={() => setScreen('settings')}>SETTINGS</button>
-            <button className="menu-btn" onClick={toMenu}>MAIN MENU</button>
+            <button className="menu-btn" onClick={resumeGame}>TIẾP TỤC</button>
+            <button className="menu-btn" onClick={() => void startGame()}>CHƠI LẠI</button>
+            <button className="menu-btn" onClick={() => setScreen('settings')}>CÀI ĐẶT</button>
+            <button className="menu-btn" onClick={toMenu}>MENU CHÍNH</button>
           </nav>
         )}
       </div>
