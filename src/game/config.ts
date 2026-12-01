@@ -91,7 +91,7 @@ export const GAME_CONFIG = {
     /** What spawns, how many, how likely, and where. Add your own ids after registering them in items.ts. */
     table: {
       flashlight:   { count: [1, 1], chance: 1,    rooms: ['classA', 'classB', 'hall'], minPlayerDistance: 2.5 },
-      pulse_device: { count: [1, 1], chance: 1,    rooms: 'any' },
+      pulse_device: { count: [1, 1], chance: 1,    rooms: 'lab' },
       energy_cell:  { count: [2, 3], chance: 0,    rooms: 'any' },
       battery:      { count: [1, 2], chance: 1,    rooms: 'any' },
       key_storage:  { count: [1, 1], chance: 1,    rooms: 'any' },
