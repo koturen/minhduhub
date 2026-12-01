@@ -1,9 +1,12 @@
 import { AI_R, CELL, MAP_H, MAP_W, toCell, toWorld } from './constants';
+import { GAME_CONFIG } from './config';
 import { buildFurniture, DOORS, KINDS, LAMPS, OPENINGS, ROOMS, type FurnitureDef, type RoomDef } from './mapData';
 
 export interface Door {
   id: string; x: number; y: number; orient: 'h' | 'v';
   locked: boolean; gate: boolean; open: boolean; anim: number; aiPass: boolean;
+  /** Item id (items.ts) of the key/card that unlocks this door, if it is key-locked. */
+  keyId?: string;
 }
 export interface Furniture extends FurnitureDef { wx: number; wz: number }
 
@@ -33,7 +36,8 @@ export class MapManager {
       const i = this.idx(d.x, d.y);
       this.floor[i] = 1;
       if (this.roomOf[i] < 0) this.roomOf[i] = d.gate ? 9 : 0;
-      const door: Door = { id: d.id, x: d.x, y: d.y, orient: d.orient, locked: Boolean(d.locked || d.gate), gate: Boolean(d.gate), open: false, anim: 0, aiPass: !d.gate };
+      const keyId = d.gate || d.locked ? undefined : GAME_CONFIG.doorLocks[d.id];
+      const door: Door = { id: d.id, x: d.x, y: d.y, orient: d.orient, locked: Boolean(d.locked || d.gate || keyId), gate: Boolean(d.gate), open: false, anim: 0, aiPass: !d.gate, keyId };
       this.doors.push(door);
       this.doorAt.set(i, door);
     }

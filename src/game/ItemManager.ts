@@ -1,6 +1,7 @@
 import { ALL_SPOTS, SPOT_POOLS } from './mapData';
 import type { MapManager } from './MapManager';
 import { pick } from './constants';
+import { GAME_CONFIG } from './config';
 
 export type SpotItem = 'key2' | 'key3' | 'fuse' | 'phone' | 'battery';
 
@@ -20,7 +21,7 @@ export class ItemManager {
     take('key3', SPOT_POOLS.key3);
     take('phone', SPOT_POOLS.phone);
     const rest = ALL_SPOTS.filter((s) => !used.has(s));
-    for (let i = 0; i < 3 && rest.length; i++) take('battery', [rest.splice(Math.floor(Math.random() * rest.length), 1)[0]]);
+    for (let i = 0; i < GAME_CONFIG.spawn.spotBatteries && rest.length; i++) take('battery', [rest.splice(Math.floor(Math.random() * rest.length), 1)[0]]);
   }
   itemAt(spot: string): SpotItem | undefined { return this.placed.get(spot); }
   collect(spot: string): SpotItem | undefined { const it = this.placed.get(spot); this.placed.delete(spot); return it; }

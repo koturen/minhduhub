@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "tsx tests/map.test.ts && tsx tests/engine.test.ts && tsx tests/items.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",

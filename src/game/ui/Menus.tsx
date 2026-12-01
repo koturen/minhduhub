@@ -1,3 +1,4 @@
+import { GAME_CONFIG, keyLabel } from '../config';
 import { useGameStore } from '../store';
 import { audio, resumeGame, startGame, toMenu } from '../gameFlow';
 import { formatTime } from './format';
@@ -60,9 +61,11 @@ export function HowToPlay({ onBack }: { onBack: () => void }) {
       <ul className="space-y-1 text-zinc-300">
         <li><b>WASD</b> di chuyển · <b>Chuột</b> nhìn · <b>Shift</b> chạy · <b>Ctrl / C</b> khom</li>
         <li><b>E</b> tương tác (nhặt, mở cửa, trốn tủ) · <b>F</b> đèn pin · <b>M</b> bản đồ · <b>ESC</b> tạm dừng</li>
+        <li><b>{keyLabel(GAME_CONFIG.controls.pulse)}</b> (chuột trái) Xung điện · <b>R</b> nạp pin / pin năng lượng · <b>Tab</b> ba lô</li>
       </ul>
       <ul className="list-inside list-disc space-y-1 text-zinc-300">
         <li>Chạy gây tiếng ồn và tốn thể lực. Đi khom thì gần như im lặng.</li>
+        <li>Đèn pin, chìa khóa, thẻ truy cập và Thiết bị Xung điện nằm rải rác khắp trường – hãy lục lọi. Xung điện làm Minh Đù bất động một lúc (tối đa 3 lần sạc).</li>
         <li>Đèn pin có hạn. Hắn dễ thấy bạn hơn khi bật đèn.</li>
         <li>Trốn trong tủ hoặc buồng vệ sinh khi hắn mất dấu bạn.</li>
         <li>Mục tiêu: khôi phục điện, tìm thẻ học sinh, 3 mảnh chìa khóa, mật mã, điện thoại – rồi mở cổng ở Sảnh chính và chạy ra ngoài.</li>

@@ -1,5 +1,6 @@
 import { useRef } from 'react';
-import { Flashlight, Hand, Pause, PersonStanding, Zap } from 'lucide-react';
+import { BatteryCharging, Flashlight, Hand, Package, Pause, PersonStanding, Radio, Zap } from 'lucide-react';
+import { GAME_CONFIG } from '../config';
 import { pauseGame } from '../gameFlow';
 import { input } from '../input';
 import { useGameStore } from '../store';
@@ -51,6 +52,11 @@ export default function TouchControls() {
       <button className="pointer-events-auto absolute left-1/2 top-3 grid h-10 w-10 -translate-x-1/2 place-items-center rounded-full border border-zinc-700 bg-black/60" aria-label="Tạm dừng" onClick={pauseGame}><Pause size={18} /></button>
       <div className="pointer-events-none absolute bottom-24 right-4 flex flex-col items-end gap-3">
         <button className={btn} aria-label="Tương tác" onPointerDown={() => input.pressed.add('KeyE')}><Hand /></button>
+        <div className="flex gap-3">
+          <button className={btn} aria-label="Xung điện" onPointerDown={() => input.pressed.add(GAME_CONFIG.controls.pulse)}><Radio /></button>
+          <button className={btn} aria-label="Nạp pin" onPointerDown={() => input.pressed.add(GAME_CONFIG.controls.reload)}><BatteryCharging /></button>
+          <button className={btn} aria-label="Ba lô" onPointerDown={() => input.pressed.add(GAME_CONFIG.controls.backpack)}><Package /></button>
+        </div>
         <div className="flex gap-3">
           <button className={btn} aria-label="Đèn pin" onPointerDown={() => input.pressed.add('KeyF')}><Flashlight /></button>
           <button className={`${btn} ${crouch ? '!bg-red-900' : ''}`} aria-label="Khom" aria-pressed={crouch} onPointerDown={() => { input.touchCrouch = !input.touchCrouch; }}><PersonStanding /></button>

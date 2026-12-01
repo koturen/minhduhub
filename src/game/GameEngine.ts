@@ -1,18 +1,24 @@
+import { Backpack } from './Backpack';
+import { GAME_CONFIG } from './config';
 import { clamp, EYE_STAND, toWorld } from './constants';
 import { AudioManager } from './AudioManager';
 import { EventManager } from './EventManager';
 import { InventorySystem, ITEM_LABEL, type ItemId } from './InventorySystem';
 import { input } from './input';
+import { getItemDef, SPOT_VISUAL, type ModelKind } from './items';
 import { ItemManager, type SpotItem } from './ItemManager';
 import { MapManager, type Door, type Furniture } from './MapManager';
-import { EXIT_Y, PLAYER_START } from './mapData';
+import { EXIT_Y, KINDS, PLAYER_START } from './mapData';
 import { MinhDuAI } from './MinhDuAI';
 import { PlayerController } from './PlayerController';
+import { PulseSystem } from './PulseSystem';
 import { SaveManager, type Settings } from './SaveManager';
 import { useGameStore } from './store';
+import { WorldItems } from './WorldItems';
 
 export type TargetKind = 'door' | 'gate' | 'item' | 'hide' | 'board' | 'drawer' | 'bookdesk' | 'terminal' | 'fusebox';
-export interface Target { kind: TargetKind; x: number; z: number; prompt: string; door?: Door; fur?: Furniture; spot?: string; item?: SpotItem }
+export interface Target { kind: TargetKind; x: number; z: number; prompt: string; door?: Door; fur?: Furniture; spot?: string; item?: SpotItem; /** uid of a loose world item */ wid?: string }
+export interface PickupFx { model: ModelKind; color: number; x: number; y: number; z: number }
 
 const releaseLock = () => { if (typeof document !== 'undefined') document.exitPointerLock?.(); };
 
@@ -28,6 +34,11 @@ export class GameEngine {
   readonly inv = new InventorySystem();
   readonly ai = new MinhDuAI();
   readonly player = new PlayerController(toWorld(PLAYER_START[0]), toWorld(PLAYER_START[1]), 0);
+  readonly bag = new Backpack();
+  readonly pulse = new PulseSystem();
+  readonly world = new WorldItems(this.map, this.player.x, this.player.z, this.map.furniture.filter((f) => f.spot).map((f) => ({ x: f.wx, z: f.wz })));
+  /** Pickup visual effects waiting to be played by the 3D scene. */
+  pickupFx: PickupFx[] = [];
   private events = new EventManager();
 
   time = 0; chapter: 1 | 2 | 3 = 1;
@@ -44,6 +55,7 @@ export class GameEngine {
   constructor(readonly audio: AudioManager) {
     this.ai.bind(this);
     this.map.markExplored(this.player.x, this.player.z, 4);
+    if (GAME_CONFIG.flashlight.startsOwned) this.bag.add('flashlight');
   }
 
   get settings(): Settings { return useGameStore.getState().settings; }
@@ -72,6 +84,8 @@ export class GameEngine {
 
     this.player.update(dt, this, controls);
     if (controls && input.consume('KeyE')) this.interact();
+    if (controls) this.gadgetInput(); else input.consume(GAME_CONFIG.controls.pulse); // never queue a click while a puzzle is open
+    this.pulse.update(dt);
     if (controls && input.consume('KeyM')) this.store.setSettings({ minimap: !this.settings.minimap });
 
     for (const d of this.map.doors) d.anim += ((d.open ? 1 : 0) - d.anim) * Math.min(1, dt * 6);
@@ -97,12 +111,13 @@ export class GameEngine {
   private updateAudio(dt: number) {
     const p = this.player, ai = this.ai;
     this.audio.setListener(p.x, p.camY, p.z, p.yaw);
-    const close = ai.state === 'idle' ? 0 : clamp(1 - ai.dist / 16, 0, 1);
+    const quiet = ai.state === 'idle' || ai.state === 'disabled';
+    const close = quiet ? 0 : clamp(1 - ai.dist / 16, 0, 1);
     const a = Math.atan2(-(ai.x - p.x), -(ai.z - p.z)) - p.yaw;
     this.audio.proximity(close * close, -Math.sin(a));
     this.audio.tension(ai.state === 'chase' ? 1 : ai.hunted === 1 ? 0.5 : this.chapter === 3 ? 0.4 : 0.1);
     this.heartT -= dt;
-    if (this.heartT <= 0 && (ai.state === 'chase' || ai.dist < 8)) { this.audio.thump(); this.heartT = ai.state === 'chase' ? 0.55 : 0.9; }
+    if (this.heartT <= 0 && (ai.state === 'chase' || (ai.dist < 8 && !quiet))) { this.audio.thump(); this.heartT = ai.state === 'chase' ? 0.55 : 0.9; }
   }
 
   // ---------------- doors / noise ----------------
@@ -142,7 +157,7 @@ export class GameEngine {
     for (const d of this.map.doors) {
       const x = toWorld(d.x), z = toWorld(d.y);
       if (d.gate) consider({ kind: 'gate', x, z, door: d, prompt: this.gateOpen ? 'Cổng đã mở – CHẠY ĐI!' : '[E] Bảng điều khiển cổng thoát hiểm' }, 3.4);
-      else consider({ kind: 'door', x, z, door: d, prompt: d.locked ? '[E] Cửa bị khóa' : d.open ? '[E] Đóng cửa' : '[E] Mở cửa' }, 2.6);
+      else consider({ kind: 'door', x, z, door: d, prompt: d.locked ? this.lockedPrompt(d) : d.open ? '[E] Đóng cửa' : '[E] Mở cửa' }, 2.6);
     }
     for (const f of this.map.furniture) {
       const base = { x: f.wx + (f.wall === 'e' ? 0.9 : f.wall === 'w' ? -0.9 : 0), z: f.wz + (f.wall === 'n' ? -0.9 : f.wall === 's' ? 0.9 : 0), fur: f };
@@ -157,7 +172,18 @@ export class GameEngine {
         if (it) consider({ x: f.wx, z: f.wz, fur: f, kind: 'item', spot: f.spot, item: it, prompt: `[E] Nhặt ${it === 'battery' ? 'Pin' : ITEM_LABEL[it as ItemId]}` }, 3.0);
       }
     }
+    for (const w of this.world.items) {
+      if (!this.map.hasLOS(p.x, p.z, w.x, w.z)) continue;
+      const name = getItemDef(w.type)?.name ?? w.type;
+      consider({ kind: 'item', x: w.x, z: w.z, wid: w.uid, prompt: this.bag.canAdd(w.type) ? `[E] Nhặt ${name}` : `Ba lô đầy – không thể nhặt ${name}` }, 2.6);
+    }
     return best;
+  }
+
+  private lockedPrompt(d: Door): string {
+    if (!d.keyId) return '[E] Cửa bị khóa';
+    const name = getItemDef(d.keyId)?.name ?? 'chìa khóa';
+    return this.bag.has(d.keyId) ? `[E] Mở khóa bằng ${name}` : `[E] Cửa khóa – cần ${name}`;
   }
 
   interact() {
@@ -168,7 +194,10 @@ export class GameEngine {
     switch (t.kind) {
       case 'door': {
         const d = t.door!;
-        if (d.locked) {
+        if (d.locked && d.keyId) {
+          if (this.bag.has(d.keyId)) this.unlockWithKey(d.keyId);
+          else { this.say(`Cửa bị khóa. Cần ${getItemDef(d.keyId)?.name ?? 'chìa khóa'}.`); this.audio.error(); return; }
+        } else if (d.locked) {
           if (this.inv.has('idcard')) { d.locked = false; this.say('Bạn quẹt thẻ học sinh. Cửa đã mở khóa.'); this.audio.success(); }
           else { this.say('Cửa bị khóa. Cần thẻ học sinh.'); this.audio.error(); return; }
         }
@@ -204,11 +233,78 @@ export class GameEngine {
     }
   }
 
+  private unlockWithKey(keyId: string) {
+    for (const d of this.map.doors) if (d.keyId === keyId) d.locked = false;
+    this.bag.remove(keyId);
+    this.say(`Đã dùng ${getItemDef(keyId)?.name ?? 'chìa khóa'}. Cửa đã mở khóa.`);
+    this.audio.success(); this.pushHud(true);
+  }
+
+  private playPickup(model: ModelKind, color: number, x: number, y: number, z: number) {
+    this.pickupFx.push({ model, color, x, y, z });
+    if (this.pickupFx.length > 12) this.pickupFx.shift();
+    this.audio.pickup(); this.player.bumpNoise(15);
+  }
+
+  /** Picks up a loose world item into the Backpack (or loads energy straight into the device). */
+  private pickWorld(t: Target) {
+    const w = this.world.at(t.wid!);
+    const def = w && getItemDef(w.type);
+    if (!w || !def) return;
+    const fx = () => this.playPickup(def.model, def.color, w.x, w.y + 0.3, w.z);
+    if (w.type === 'energy_cell' && this.pulse.addCharge()) {
+      this.world.take(w.uid); fx();
+      this.say(`Đã nhặt: ${def.name} – thiết bị ${this.pulse.charges}/${this.pulse.max}`); this.pushHud(true); return;
+    }
+    if (!this.bag.canAdd(w.type)) { this.say(`Ba lô đầy – không thể nhặt ${def.name}.`); this.audio.error(); return; }
+    this.world.take(w.uid); this.bag.add(w.type); fx();
+    if (w.type === 'pulse_device') this.pulse.grant();
+    if (def.category === 'note') this.say(def.text?.() ?? def.name);
+    else this.say(`Đã nhặt: ${def.name}`);
+    this.pushHud(true);
+  }
+
+  // ---------------- flashlight / pulse helpers ----------------
+  /** Puts a stored battery into the flashlight. */
+  reloadFlashlight(): boolean {
+    const p = this.player;
+    if (!this.bag.has('battery') || p.battery >= 100) return false;
+    this.bag.remove('battery');
+    p.battery = Math.min(100, p.battery + GAME_CONFIG.flashlight.batteryRestore);
+    this.audio.click(); this.pushHud(true);
+    return true;
+  }
+  onFlashlightDead() {
+    if (GAME_CONFIG.flashlight.autoSwapBattery && this.reloadFlashlight()) { this.player.flashlight = true; this.say('Đèn pin tắt – đã thay pin mới.'); return; }
+    this.say('Đèn pin hết pin!'); this.audio.error();
+  }
+  usePulse() { if (this.pulse.activate(this)) this.pushHud(true); }
+  private reloadKey() {
+    if (this.pulse.owned && this.pulse.charges < this.pulse.max && this.bag.has('energy_cell')) {
+      this.bag.remove('energy_cell'); this.pulse.addCharge(); this.audio.click();
+      this.say(`Đã nạp Pin năng lượng: ${this.pulse.charges}/${this.pulse.max}`); this.pushHud(true); return;
+    }
+    if (this.bag.has('flashlight') && this.reloadFlashlight()) { this.say(`Đã thay pin đèn pin: ${Math.round(this.player.battery)}%`); return; }
+    this.say('Không có gì để nạp.'); this.audio.error();
+  }
+  private gadgetInput() {
+    const c = GAME_CONFIG.controls;
+    // The click is always drained; it only fires the pulse when the Backpack panel is closed.
+    if (input.consume(c.pulse) && !this.store.backpackOpen) this.usePulse();
+    if (input.consume(c.reload)) this.reloadKey();
+    if (input.consume(c.backpack)) this.store.toggleBackpack();
+  }
+  refreshHud() { this.pushHud(true); }
+
   private pickUp(t: Target) {
+    if (t.wid) { this.pickWorld(t); return; }
+    const spotItem = this.items.itemAt(t.spot!);
+    if (spotItem === 'battery' && !this.bag.canAdd('battery')) { this.say('Ba lô đầy – không thể nhặt Pin.'); this.audio.error(); return; }
     const item = this.items.collect(t.spot!);
     if (!item) return;
-    this.audio.pickup(); this.player.bumpNoise(15);
-    if (item === 'battery') { this.player.battery = Math.min(100, this.player.battery + 45); this.say('Bạn tìm được pin. Đèn pin +45%.'); return; }
+    const v = SPOT_VISUAL[item];
+    this.playPickup(v.model, v.color, t.x, (t.fur ? KINDS[t.fur.kind].h : 1) + 0.4, t.z);
+    if (item === 'battery') { this.bag.add('battery'); this.say('Đã nhặt: Pin (nhấn R để thay vào đèn pin)'); this.pushHud(true); return; }
     this.inv.add(item);
     this.say(`Đã nhặt: ${ITEM_LABEL[item]}`);
     this.updateChapter();
@@ -289,15 +385,17 @@ export class GameEngine {
   private pushHud(force: boolean) {
     const p = this.player;
     const snap = this.inv.snapshot();
-    const key = JSON.stringify(snap) + this.notes.length;
+    const key = JSON.stringify(snap) + this.notes.length + '|' + this.bag.signature();
     const t = this.store.puzzle ? null : this.findTarget();
     const patch: Parameters<typeof this.store.patchHud>[0] = {
       stamina: Math.round(p.stamina), battery: Math.round(p.battery), noise: Math.round(p.noise),
       flashlight: p.flashlight, hunted: this.ai.hunted, chapter: this.chapter, objective: this.objective(),
       prompt: t ? t.prompt : null, power: this.power && this.blackout <= 0, hidden: Boolean(p.hidden), crouch: p.crouching,
       room: this.map.roomName(this.map.roomAtWorld(p.x, p.z)), time: Math.floor(this.time),
+      hasFlashlight: this.bag.has('flashlight'), aiDisabled: this.ai.isDisabled ? Math.ceil(this.ai.disabledT) : 0,
+      pulse: { owned: this.pulse.owned, charges: this.pulse.charges, max: this.pulse.max, ready: this.pulse.ready, cd: this.pulse.cooldown, anim: this.pulse.useAnim, cells: this.bag.count('energy_cell') },
     };
-    if (force || key !== this.invKey) { this.invKey = key; patch.inv = snap; patch.notes = [...this.notes]; }
+    if (force || key !== this.invKey) { this.invKey = key; patch.inv = snap; patch.notes = [...this.notes]; patch.bag = this.bag.list(); }
     this.store.patchHud(patch);
   }
 

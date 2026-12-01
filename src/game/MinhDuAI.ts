@@ -1,8 +1,9 @@
 import { AI_R, angleDiff, pick, rand, toCell, toWorld } from './constants';
+import { GAME_CONFIG } from './config';
 import { AI_START, WAYPOINTS } from './mapData';
 import type { GameEngine } from './GameEngine';
 
-export type AIState = 'idle' | 'patrol' | 'suspicious' | 'chase' | 'search' | 'stare';
+export type AIState = 'idle' | 'patrol' | 'suspicious' | 'chase' | 'search' | 'stare' | 'disabled';
 type Pt = [number, number];
 
 export class MinhDuAI {
@@ -17,22 +18,41 @@ export class MinhDuAI {
   private stepAcc = 0;
   private stuckT = 0; private stuckX = 0; private stuckZ = 0; private stuckCount = 0;
   private hideT = 0; private hideRolled = false;
+  // Electric Pulse: while disabled every other field is frozen, so he resumes exactly where he stopped.
+  disabledT = 0; immuneT = 0;
+  private prevState: AIState = 'patrol';
+  private pendingAlert: Pt | null = null;
 
   constructor() { this.x = toWorld(AI_START[0]); this.z = toWorld(AI_START[1]); this.stuckX = this.x; this.stuckZ = this.z; }
 
-  get hunted(): 0 | 1 | 2 { return this.state === 'chase' ? 2 : this.state === 'suspicious' || this.meter > 0.3 ? 1 : 0; }
+  get isDisabled() { return this.state === 'disabled'; }
+  /** Temporarily suspends all behaviour. Re-disabling while disabled or immune is ignored (no stacking, no permanent lock). */
+  disable(seconds: number): boolean {
+    if (this.isDisabled || this.immuneT > 0 || seconds <= 0) return false;
+    this.prevState = this.state; this.state = 'disabled'; this.disabledT = seconds; this.sees = false;
+    return true;
+  }
+  private wake(eng: GameEngine) {
+    this.disabledT = 0; this.state = this.prevState; this.immuneT = GAME_CONFIG.pulse.recoveryImmunity;
+    this.stuckX = this.x; this.stuckZ = this.z; this.stuckT = 0;
+    eng.audio.pulseEnd();
+    if (this.pendingAlert) { const [ax, az] = this.pendingAlert; this.pendingAlert = null; this.alertTo(ax, az); }
+    eng.say('Minh Đù cử động trở lại...');
+  }
+
+  get hunted(): 0 | 1 | 2 { if (this.state === 'disabled') return 0; return this.state === 'chase' ? 2 : this.state === 'suspicious' || this.meter > 0.3 ? 1 : 0; }
 
   private chaseSpeed(ch: number) { return ([3.5, 3.9, 4.3][ch - 1] ?? 3.5) * (this.aggro ? 1.05 : 1); }
 
   /** Called for noises that are not the player's footsteps (doors, slams...). */
   hear(eng: GameEngine, x: number, z: number, level: number) {
-    if (this.state === 'chase') return;
+    if (this.state === 'chase' || this.state === 'disabled') return;
     const d = Math.hypot(x - this.x, z - this.z);
     if (level * 0.25 > d * (eng.map.hasLOS(this.x, this.z, x, z) ? 1 : 1.5)) this.investigate(x, z);
   }
 
   investigate(x: number, z: number) {
-    if (this.state === 'chase' || this.state === 'idle' || !this.eng) return;
+    if (this.state === 'chase' || this.state === 'idle' || this.state === 'disabled' || !this.eng) return;
     this.lastSeen = [x, z];
     this.state = 'suspicious'; this.stateT = 0; this.path = []; this.wait = 0;
     this.repath(x, z);
@@ -40,13 +60,14 @@ export class MinhDuAI {
 
   alertTo(x: number, z: number) {
     this.aggro = true;
+    if (this.state === 'disabled') { this.pendingAlert = [x, z]; return; } // applied when he wakes
     this.lastSeen = [x, z];
     this.state = 'search'; this.stateT = 0; this.searchPts = [[x, z]]; this.path = []; this.wait = 0;
     this.repath(x, z);
   }
 
   teleport(x: number, z: number, state: AIState) {
-    this.x = x; this.z = z; this.state = state; this.stateT = 0; this.path = []; this.wait = 0; this.stuckX = x; this.stuckZ = z;
+    this.x = x; this.z = z; if (this.state === 'disabled') this.prevState = state; else this.state = state; this.stateT = 0; this.path = []; this.wait = 0; this.stuckX = x; this.stuckZ = z;
   }
 
   private repath(tx: number, tz: number) {
@@ -64,6 +85,14 @@ export class MinhDuAI {
     const p = eng.player, map = eng.map;
     const dx = p.x - this.x, dz = p.z - this.z;
     this.dist = Math.hypot(dx, dz);
+    if (this.immuneT > 0) this.immuneT = Math.max(0, this.immuneT - dt);
+    if (this.state === 'disabled') {
+      // frozen: no perception, movement, timers or catching
+      this.sees = false;
+      this.disabledT -= dt;
+      if (this.disabledT <= 0) this.wake(eng);
+      return;
+    }
     this.stateT += dt;
 
     // ---- perception ----

@@ -109,6 +109,14 @@ export class AudioManager {
     this.tone(62, 0.16, 'sine', 0.6, 0, 40, p);
   }
   pickup() { this.tone(660, 0.12, 'triangle', 0.18); this.tone(990, 0.2, 'triangle', 0.18, 0.1); }
+  /** Electric pulse discharge. */
+  pulse() {
+    this.noise(0.6, 'highpass', 1500, 0.35, 0, 7000);
+    this.tone(1400, 0.5, 'sawtooth', 0.16, 0, 90);
+    this.tone(70, 0.6, 'sine', 0.55, 0, 28);
+    this.tone(2200, 0.12, 'square', 0.06, 0.05, 600);
+  }
+  pulseEnd() { this.tone(300, 0.5, 'sawtooth', 0.1, 0, 700); }
   click() { this.tone(1100, 0.04, 'square', 0.06); }
   error() { this.tone(150, 0.25, 'square', 0.12); this.tone(110, 0.25, 'square', 0.12, 0.12); }
   success() { [523, 659, 784].forEach((f, i) => this.tone(f, 0.25, 'triangle', 0.18, i * 0.12)); }

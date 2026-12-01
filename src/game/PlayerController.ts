@@ -1,3 +1,4 @@
+import { GAME_CONFIG } from './config';
 import { angleDiff, clamp, EYE_CROUCH, EYE_STAND, PLAYER_R, toCell, toWorld } from './constants';
 import { input } from './input';
 import type { Furniture } from './MapManager';
@@ -7,7 +8,7 @@ export class PlayerController {
   x = 0; z = 0; yaw = 0; pitch = 0;
   eye = EYE_STAND; bob = 0;
   stamina = 100; exhausted = false; private staminaDelay = 0;
-  noise = 0; flashlight = false; battery = 100;
+  noise = 0; flashlight = false; battery = GAME_CONFIG.flashlight.startBattery;
   crouching = false; running = false; moving = false;
   hidden: Furniture | null = null;
   private stepAcc = 0;
@@ -27,8 +28,8 @@ export class PlayerController {
 
     if (controls && input.consume('KeyF')) this.toggleFlashlight(eng);
     if (this.flashlight) {
-      this.battery = Math.max(0, this.battery - 1.15 * dt);
-      if (this.battery <= 0) { this.flashlight = false; eng.say('Đèn pin hết pin!'); eng.audio.error(); }
+      this.battery = Math.max(0, this.battery - GAME_CONFIG.flashlight.drainPerSecond * dt);
+      if (this.battery <= 0) { this.flashlight = false; eng.onFlashlightDead(); }
     }
 
     if (this.hidden) {
@@ -78,7 +79,8 @@ export class PlayerController {
   }
 
   toggleFlashlight(eng: GameEngine) {
-    if (!this.flashlight && this.battery <= 0) { eng.say('Pin đã cạn. Hãy tìm pin mới.'); eng.audio.error(); return; }
+    if (!eng.bag.has('flashlight')) { eng.say('Bạn chưa có đèn pin. Hãy tìm nó trong trường.'); eng.audio.error(); return; }
+    if (!this.flashlight && this.battery <= 0 && !eng.reloadFlashlight()) { eng.say('Pin đã cạn. Hãy tìm pin mới.'); eng.audio.error(); return; }
     this.flashlight = !this.flashlight; eng.audio.click();
   }
 

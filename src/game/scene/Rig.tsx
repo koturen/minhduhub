@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
+import { GAME_CONFIG } from '../config';
 import type { GameEngine } from '../GameEngine';
 import { useGameStore } from '../store';
 import type { Quality } from '../SaveManager';
@@ -12,7 +13,7 @@ export const FOG: Record<Quality, number> = { low: 0.075, medium: 0.058, high: 0
 export default function Rig({ engine, quality }: { engine: GameEngine; quality: Quality }) {
   const { camera, scene } = useThree();
   const ambient = useRef<THREE.AmbientLight>(null);
-  const spot = useMemo(() => new THREE.SpotLight(0xfff2d6, 0, 26, 0.5, 0.55, 1.4), []);
+  const spot = useMemo(() => new THREE.SpotLight(0xfff2d6, 0, GAME_CONFIG.flashlight.distance, GAME_CONFIG.flashlight.angle, GAME_CONFIG.flashlight.penumbra, GAME_CONFIG.flashlight.decay), []);
   const target = useMemo(() => new THREE.Object3D(), []);
   const pool = useRef<(THREE.PointLight | null)[]>([]);
   const count = LAMPS[quality];
@@ -34,9 +35,9 @@ export default function Rig({ engine, quality }: { engine: GameEngine; quality: 
     camera.rotation.set(p.pitch, p.yaw, Math.sin(clock.elapsedTime * 38) * 0.012 * close * close);
 
     const t = clock.elapsedTime;
-    const lowBat = p.battery < 15;
+    const lowBat = p.battery < GAME_CONFIG.flashlight.lowBatteryThreshold;
     const flick = lowBat ? (Math.sin(t * 31) > -0.3 ? 1 : 0.15) : 1;
-    spot.intensity = p.flashlight ? 45 * flick : 0;
+    spot.intensity = p.flashlight ? GAME_CONFIG.flashlight.intensity * flick : 0;
 
     const powered = engine.power && engine.blackout <= 0;
     const b = st.settings.brightness;

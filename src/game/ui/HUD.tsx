@@ -4,6 +4,7 @@ import { CELL, MAP_H, MAP_W } from '../constants';
 import { getEngine } from '../engineRef';
 import type { ItemId } from '../InventorySystem';
 import { useGameStore } from '../store';
+import { BackpackPanel, BagRow, PulseFlash, PulseHud } from './BackpackUI';
 import { formatTime } from './format';
 
 function Bar({ value, color, icon, label }: { value: number; color: string; icon: React.ReactNode; label: string }) {
@@ -78,6 +79,7 @@ export default function HUD() {
   return (
     <div className="pointer-events-none absolute inset-0 z-20 text-sm">
       <div className="vignette" />
+      <PulseFlash />
       {hud.hunted === 2 && <div className="threat" />}
       {hud.hidden && (
         <div className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,.96) 0 42%, rgba(0,0,0,.25) 42% 58%, rgba(0,0,0,.96) 58% 100%)' }} />
@@ -95,6 +97,7 @@ export default function HUD() {
       <div className="absolute right-3 top-3 flex flex-col items-end gap-2">
         {minimap && <div className={touch ? 'w-20' : ''}><Minimap /></div>}
         {!touch && <p className="hud-panel px-2 py-1 text-xs text-zinc-300">{hud.room} · {formatTime(hud.time)}</p>}
+        {hud.aiDisabled > 0 && <p className="hud-panel flex items-center gap-1 border-cyan-500/70 px-2 py-1 text-xs text-cyan-300" role="status"><Zap size={14} />MINH ĐÙ BỊ VÔ HIỆU HÓA · {hud.aiDisabled}s</p>}
         <p className={`hud-panel flex items-center gap-1 px-2 py-1 text-xs ${hud.hunted === 2 ? 'text-red-400' : hud.hunted === 1 ? 'text-amber-400' : 'text-zinc-400'}`}>
           {hud.hunted === 0 ? <EyeOff size={14} /> : <Eye size={14} />}
           {hud.hunted === 2 ? 'ĐANG BỊ TRUY ĐUỔI' : hud.hunted === 1 ? 'Hắn nghi ngờ…' : 'An toàn'}
@@ -122,12 +125,16 @@ export default function HUD() {
       {/* bottom left: bars */}
       <div className={`hud-panel absolute bottom-3 space-y-1.5 p-2 sm:p-3 ${touch ? 'left-44' : 'left-3'}`}>
         <Bar value={hud.stamina} color="bg-zinc-300" icon={<span aria-hidden>⚡</span>} label="Thể lực" />
-        <Bar value={hud.battery} color={hud.battery < 20 ? 'bg-red-600' : 'bg-yellow-500'} icon={hud.flashlight ? <Flashlight size={16} className="text-yellow-400" /> : <Battery size={16} />} label="Pin đèn pin" />
+        {hud.hasFlashlight && <Bar value={hud.battery} color={hud.battery < 20 ? 'bg-red-600' : 'bg-yellow-500'} icon={hud.flashlight ? <Flashlight size={16} className="text-yellow-400" /> : <Battery size={16} />} label="Pin đèn pin" />}
         <Bar value={hud.noise} color="bg-red-700" icon={<Volume2 size={16} />} label="Tiếng ồn" />
       </div>
 
       {/* bottom right: inventory */}
-      <div className="hud-panel absolute bottom-3 right-3 p-2"><Inventory /></div>
+      <div className="absolute bottom-3 right-3 flex max-w-[60%] flex-col items-end gap-1.5">
+        <PulseHud />
+        <div className="hud-panel p-2"><BagRow /><div className={hud.bag.length ? 'mt-1' : ''}><Inventory /></div></div>
+      </div>
+      <BackpackPanel />
 
       {!locked && !touch && !puzzle && (
         <div className="pointer-events-auto absolute inset-0 grid cursor-pointer place-items-center bg-black/60" onClick={() => document.querySelector<HTMLCanvasElement>('.game-root canvas')?.requestPointerLock()}>

@@ -25,13 +25,22 @@ export function attachInput() {
     const m = e as MouseEvent;
     input.lookX += m.movementX; input.lookY += m.movementY;
   };
-  const blur = () => input.keys.clear();
-  handlers = [['keydown', kd], ['keyup', ku], ['mousemove', mm], ['blur', blur]];
-  handlers.forEach(([n, h]) => window.addEventListener(n, h));
+  // Left mouse button -> 'Mouse0' (right -> 'Mouse2'). Only while the pointer is locked, so clicks on menus,
+  // the "click to resume" overlay and puzzle UI (pointer unlocked) never reach the game.
+  const md = (e: Event) => {
+    if (!document.pointerLockElement) return;
+    const b = (e as MouseEvent).button;
+    if (b === 0 || b === 2) input.pressed.add(`Mouse${b}`);
+  };
+  // Drop clicks queued around a pause / lock change so they cannot fire later.
+  const lockChange = () => { input.pressed.delete('Mouse0'); input.pressed.delete('Mouse2'); };
+  const blur = () => { input.keys.clear(); lockChange(); };
+  handlers = [['keydown', kd], ['keyup', ku], ['mousemove', mm], ['mousedown', md], ['pointerlockchange', lockChange], ['blur', blur]];
+  handlers.forEach(([n, h]) => (n === 'pointerlockchange' ? document : window).addEventListener(n, h));
 }
 
 export function detachInput() {
-  handlers.forEach(([n, h]) => window.removeEventListener(n, h));
+  handlers.forEach(([n, h]) => (n === 'pointerlockchange' ? document : window).removeEventListener(n, h));
   handlers = [];
   input.reset();
 }
