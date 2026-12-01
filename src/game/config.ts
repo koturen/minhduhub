@@ -83,7 +83,7 @@ export const GAME_CONFIG = {
     /** Chance (0..1) that an item lies on a piece of furniture instead of the floor. */
     surfaceChance: 0.45,
     /** Batteries hidden on furniture spots by ItemManager (original game: 3, now 0). Loose batteries come from `table.battery`. */
-    spotBatteries: 0,
+    spotBatteries: 3,
     /** Rooms where nothing may spawn. */
     excludeRooms: [] as RoomKey[],
     /** Hand-placed extra spawn points (map cells). Invalid cells are ignored. */
@@ -92,7 +92,7 @@ export const GAME_CONFIG = {
     table: {
       flashlight:   { count: [1, 1], chance: 1,    rooms: ['classA', 'classB', 'hall'], minPlayerDistance: 2.5 },
       pulse_device: { count: [1, 1], chance: 1,    rooms: 'any' },
-      energy_cell:  { count: [2, 3], chance: 1,    rooms: 'any' },
+      energy_cell:  { count: [2, 3], chance: 0,    rooms: 'any' },
       battery:      { count: [1, 2], chance: 1,    rooms: 'any' },
       key_storage:  { count: [1, 1], chance: 1,    rooms: 'any' },
       card_lab:     { count: [1, 1], chance: 1,    rooms: 'any' },
