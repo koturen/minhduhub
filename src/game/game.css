@@ -1,5 +1,5 @@
 .game-root { position: fixed; inset: 0; z-index: 200; background: #000; color: #e5e5e5; overflow: hidden; user-select: none; -webkit-user-select: none; font-family: system-ui, 'Segoe UI', Roboto, sans-serif; }
-.font-horror { font-family: Impact, 'Arial Black', 'Anton', sans-serif; letter-spacing: 0.06em; }
+.font-horror { font-family: Anton, 'Anton', 'Anton', sans-serif; letter-spacing: 0.06em; }
 .glitch { color: #b91c1c; text-shadow: 2px 0 #450a0a, -2px 0 #7f1d1d; animation: glitch 3.2s infinite steps(1); }
 @keyframes glitch {
   0%, 92%, 100% { transform: none; text-shadow: 2px 0 #450a0a, -2px 0 #7f1d1d; }
