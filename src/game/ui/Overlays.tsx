@@ -21,8 +21,8 @@ export function GameOver() {
         <h2 className="font-horror glitch text-6xl sm:text-7xl">GAME OVER</h2>
         <p className="text-zinc-300">Minh Đù đã bắt được bạn.</p>
         <nav className="space-y-3" aria-label="Sau khi thua">
-          <button className="menu-btn" onClick={() => void startGame()}>TRY AGAIN</button>
-          <button className="menu-btn" onClick={toMenu}>MAIN MENU</button>
+          <button className="menu-btn" onClick={() => void startGame()}>THỬ LẠI</button>
+          <button className="menu-btn" onClick={toMenu}>MENU CHÍNH</button>
         </nav>
         <p className="text-xs text-zinc-400">Số lần thua: {stats.deaths}</p>
       </div>
@@ -36,7 +36,7 @@ export function WinScreen() {
     <div className="absolute inset-0 z-40 grid place-items-center bg-black/90 p-4">
       <div className="w-full max-w-sm space-y-6 text-center">
         <Title small />
-        <h2 className="font-horror text-5xl text-green-500">ESCAPE SUCCESSFUL</h2>
+        <h2 className="font-horror text-5xl text-green-500">TRỐN THOÁT THÀNH CÔNG</h2>
         {summary && (
           <dl className="grid grid-cols-2 gap-2 border border-green-900 p-4 text-left text-sm">
             <dt className="text-zinc-400">Thời gian</dt><dd className="text-right font-bold">{formatTime(summary.time)}{summary.best ? ' 🏆 kỷ lục mới' : ''}</dd>
@@ -46,7 +46,7 @@ export function WinScreen() {
         )}
         <nav className="space-y-3" aria-label="Sau khi thắng">
           <button className="menu-btn" onClick={() => void startGame()}>PLAY AGAIN</button>
-          <button className="menu-btn" onClick={toMenu}>MAIN MENU</button>
+          <button className="menu-btn" onClick={toMenu}>MENU CHÍNH</button>
         </nav>
       </div>
     </div>
