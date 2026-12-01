@@ -52,7 +52,7 @@ export class PlayerController {
     const wantRun = controls && (input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') || input.touchRun);
     this.running = wantRun && this.moving && !this.crouching && !this.exhausted && this.stamina > 0;
 
-    const speed = this.running ? 4.6 : this.crouching ? 1.35 : 2.7;
+    const speed = this.running ? 5.5 : this.crouching ? 1.35 : 2.7;
     if (this.moving) {
       const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
       const dx = (-sy * my + cy * mx) * speed * dt;
@@ -65,7 +65,7 @@ export class PlayerController {
     }
 
     // stamina
-    if (this.running) { this.stamina = Math.max(0, this.stamina - 22 * dt); this.staminaDelay = 1.2; if (this.stamina <= 0) { this.exhausted = true; eng.say('Hết sức! Bạn thở dốc...'); this.bumpNoise(45); } }
+    if (this.running) { this.stamina = Math.max(0, this.stamina - 20 * dt); this.staminaDelay = 1.7; if (this.stamina <= 0) { this.exhausted = true; eng.say('Hết sức! Bạn thở dốc...'); this.bumpNoise(45); } }
     else { this.staminaDelay -= dt; if (this.staminaDelay <= 0) this.stamina = Math.min(100, this.stamina + (this.crouching || !this.moving ? 16 : 10) * dt); }
     if (this.exhausted && this.stamina > 25) this.exhausted = false;
 
