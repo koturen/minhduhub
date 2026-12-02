@@ -29,7 +29,7 @@ export interface CueConfig {
 const BASE = `${import.meta.env?.BASE_URL ?? '/'}assets/audio/`;
 
 export const CUES: Record<CueId, CueConfig> = {
-  jumpscare: { file: `${BASE}jumpscare.mp3`, group: 'sfx', volume: 1, cooldownMs: 5000, maxPlays: 3, allowOverlap: false, delayMs: 0, startOffsetSec: 0 },
+  jumpscare: { file: `${BASE}jumpscare.mp3`, group: 'sfx', volume: 4, cooldownMs: 5000, maxPlays: 3, allowOverlap: false, delayMs: 0, startOffsetSec: 0 },
   minhdu_approaching: { file: `${BASE}minhdu_approaching.mp3`, group: 'sfx', volume: 0.8, loop: true },
   minhdu_near: { file: `${BASE}minhdu_near.mp3`, group: 'sfx', volume: 0.9, loop: true },
   // Optional cues: leave file '' to use the built-in synthesised sound.
