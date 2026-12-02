@@ -502,7 +502,7 @@ export class GameEngine {
     const d = Math.hypot(ai.x - p.x, ai.z - p.z);
     if (d > 0.85) { const s = Math.min(5 * dt, d - 0.85) / d; ai.x += (p.x - ai.x) * s; ai.z += (p.z - ai.z) * s; }
     ai.yaw = Math.atan2(-(p.x - ai.x), -(p.z - ai.z));
-    if (this.caughtT > (this.settings.jumpscare ? 4.6 : 0.7) && this.store.phase === 'playing') {
+    if (this.caughtT > (this.settings.jumpscare ? 2.6 : 0.7) && this.store.phase === 'playing') {
       this.store.setJumpscare(false);
       this.store.setPhase('gameover');
       releaseLock();

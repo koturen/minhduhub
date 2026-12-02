@@ -67,7 +67,7 @@ export const GAME_CONFIG = {
   controls: {
     pulse: 'Mouse0',        // fire the Electric Pulse: 'Mouse0' = left mouse button (pointer lock required), or any KeyboardEvent.code
     reload: 'KeyR',         // load an energy cell into the device / put a battery into the flashlight
-    backpack: 'Tab',		// The Backpack opens with B or Tab (handled by the engine together with the HUD button and touch button).
+    backpack: 'Tab', 		// The Backpack opens with B or Tab (handled by the engine together with the HUD button and touch button).
   },
 
   // ------------------------------------------------------------ Locked doors
@@ -90,11 +90,6 @@ export const GAME_CONFIG = {
     /** Chance (0..1) that an item lies on a piece of furniture instead of the floor. */
     surfaceChance: 0.45,
     /** Batteries hidden on furniture spots by ItemManager (original game: 3). Together with the loose battery from `table.battery` the default is still 3 per run. */
-<<<<<<< HEAD
-=======
-    spotBatteries: 2,
-    /** Batteries hidden on furniture spots by ItemManager (original game: 3, now 0). Loose batteries come from `table.battery`. */
->>>>>>> 22cbfd18e7becb52a8ee182e32ff3919e70aa755
     spotBatteries: 3,
     /** Rooms where nothing may spawn. */
     excludeRooms: [] as RoomKey[],
@@ -103,15 +98,9 @@ export const GAME_CONFIG = {
     /** What spawns, how many, how likely, and where. `rooms` is strict: if an item cannot fit in its rooms it is skipped. Add your own ids after registering them in items.ts. */
     table: {
       flashlight:   { count: [1, 1], chance: 1,    rooms: ['classA', 'classB', 'hall'], minPlayerDistance: 2.5 },
-<<<<<<< HEAD
-=======
       pulse_device: { count: [1, 1], chance: 1,    rooms: ['lab'] }, // lab is behind the card_lab lock; that card always spawns outside it
       energy_cell:  { count: [2, 3], chance: 0,    rooms: 'any' },
       battery:      { count: [1, 1], chance: 1,    rooms: 'any' },
->>>>>>> 22cbfd18e7becb52a8ee182e32ff3919e70aa755
-      pulse_device: { count: [1, 1], chance: 1,    rooms: 'lab' },
-      energy_cell:  { count: [2, 3], chance: 0,    rooms: 'any' },
-      battery:      { count: [1, 2], chance: 1,    rooms: 'any' },
       key_storage:  { count: [1, 1], chance: 1,    rooms: 'any' },
       card_lab:     { count: [1, 1], chance: 1,    rooms: 'any' },
       note_guard:   { count: [1, 1], chance: 0.85, rooms: 'any' },
