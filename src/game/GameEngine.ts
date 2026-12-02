@@ -5,27 +5,28 @@ import { AudioManager } from './AudioManager';
 import { EventManager } from './EventManager';
 import { InventorySystem, ITEM_LABEL, type ItemId } from './InventorySystem';
 import { input } from './input';
+import { entryInfo, type EntryId, type QuestEntryId } from './itemInfo';
 import { getItemDef, SPOT_VISUAL, type ModelKind } from './items';
 import { ItemManager, type SpotItem } from './ItemManager';
+import { releaseLock, requestLock } from './lock';
 import { MapManager, type Door, type Furniture } from './MapManager';
 import { EXIT_Y, KINDS, PLAYER_START } from './mapData';
 import { MinhDuAI } from './MinhDuAI';
 import { PlayerController } from './PlayerController';
 import { PulseSystem } from './PulseSystem';
+import { computeProximity, FAR_STATE, type ProximityState } from './Proximity';
 import { SaveManager, type Settings } from './SaveManager';
-import { useGameStore } from './store';
+import { useGameStore, type ToastKind } from './store';
 import { WorldItems } from './WorldItems';
 
 export type TargetKind = 'door' | 'gate' | 'item' | 'hide' | 'board' | 'drawer' | 'bookdesk' | 'terminal' | 'fusebox';
 export interface Target { kind: TargetKind; x: number; z: number; prompt: string; door?: Door; fur?: Furniture; spot?: string; item?: SpotItem; /** uid of a loose world item */ wid?: string }
 export interface PickupFx { model: ModelKind; color: number; x: number; y: number; z: number }
 
-const releaseLock = () => { if (typeof document !== 'undefined') document.exitPointerLock?.(); };
-
 export const RIDDLES = [
-  { q: 'Có 3 quả táo trên bàn. Bạn lấy đi 2 quả. Bạn đang có bao nhiêu quả táo?', a: ['1 quả', '2 quả', '3 quả', '5 quả'], ok: 1 },
-  { q: 'Cái gì càng lấy đi càng lớn?', a: ['Cái bóng', 'Cái hố', 'Tiền lương', 'Bài tập về nhà'], ok: 1 },
-  { q: 'Minh Đù đang đuổi theo bạn. Cách an toàn nhất là gì?', a: ['Đứng lại thương lượng', 'Ngồi xuống khóc', 'Trốn vào tủ khi hắn mất dấu', 'Hét thật to'], ok: 2 },
+  { q: 'There are 3 apples on the table. You take away 2. How many apples do you have?', a: ['1 apple', '2 apples', '3 apples', '5 apples'], ok: 1 },
+  { q: 'What gets bigger the more you take away from it?', a: ['A shadow', 'A hole', 'A paycheck', 'Homework'], ok: 1 },
+  { q: 'Minh Du is chasing you. What is the safest move?', a: ['Stop and negotiate', 'Sit down and cry', 'Hide once he loses sight of you', 'Scream as loud as you can'], ok: 2 },
 ];
 
 export class GameEngine {
@@ -34,16 +35,20 @@ export class GameEngine {
   readonly inv = new InventorySystem();
   readonly ai = new MinhDuAI();
   readonly player = new PlayerController(toWorld(PLAYER_START[0]), toWorld(PLAYER_START[1]), 0);
+  private events = new EventManager();
+  /** Backpack stacks for the collectible items (flashlight, batteries, energy cells, device, keys, cards, notes). Quest items stay in `inv`. */
   readonly bag = new Backpack();
   readonly pulse = new PulseSystem();
+  /** Randomly placed loose items (see WorldItems / config.spawn). */
   readonly world = new WorldItems(this.map, this.player.x, this.player.z, this.map.furniture.filter((f) => f.spot).map((f) => ({ x: f.wx, z: f.wz })));
   /** Pickup visual effects waiting to be played by the 3D scene. */
   pickupFx: PickupFx[] = [];
-  private events = new EventManager();
 
   time = 0; chapter: 1 | 2 | 3 = 1;
   power = false; blackout = 0; hallDark = 0;
   gateOpen = false; over = false; won = false;
+  /** Live distance-based effect intensities (read by audio, camera and the screen-effects overlay). */
+  proximity: ProximityState = FAR_STATE;
   stats = { detected: 0 };
   codes = { drawer: String(100 + Math.floor(Math.random() * 900)), gate: String(1000 + Math.floor(Math.random() * 9000)) };
   riddleIdx = Math.floor(Math.random() * RIDDLES.length);
@@ -54,19 +59,25 @@ export class GameEngine {
 
   constructor(readonly audio: AudioManager) {
     this.ai.bind(this);
-    this.map.markExplored(this.player.x, this.player.z, 4);
     if (GAME_CONFIG.flashlight.startsOwned) this.bag.add('flashlight');
+    this.map.markExplored(this.player.x, this.player.z, 4);
   }
+
+  /** Spare flashlight batteries (the Backpack 'battery' stack). */
+  get batteryCount() { return this.bag.count('battery'); }
+  set batteryCount(n: number) { this.bag.setCount('battery', n); }
 
   get settings(): Settings { return useGameStore.getState().settings; }
   private get store() { return useGameStore.getState(); }
-  say(text: string) { this.store.toast(text); }
+  say(text: string, kind: ToastKind = 'info', icon?: string) { this.store.toast(text, kind, icon); }
+  private warn(text: string) { this.store.toast(text, 'warn'); this.audio.error(); }
   later(sec: number, fn: () => void) { this.queue.push({ t: this.time + sec, fn }); }
 
   begin() {
     input.reset();
+    this.audio.resetCues();
     this.store.resetHud();
-    this.banner('CHAPTER 1 – THE SCHOOL', 'Bạn tỉnh dậy trong một lớp học bỏ hoang. Có ai đó đang đi tuần...');
+    this.banner('CHAPTER 1 – THE SCHOOL', 'You wake up in an abandoned classroom. Something is patrolling the halls...');
     this.audio.tension(0.1);
     this.pushHud(true);
   }
@@ -80,19 +91,28 @@ export class GameEngine {
     const dt = Math.min(rawDt, 0.05);
     if (this.over) { this.updateCaught(dt); return; }
     this.time += dt;
-    const controls = this.store.puzzle === null;
+    const st = this.store;
+    const controls = st.puzzle === null && !st.backpackOpen;
+
+    // UI hotkeys (work whenever no puzzle dialog is open)
+    if (st.puzzle === null) { if (input.consume('KeyB') || input.consume('Tab')) this.toggleBackpack(); }
+    else { input.pressed.delete('KeyB'); input.pressed.delete('Tab'); }
+    // Reload works with the Backpack open too (the panel says so), but never while a puzzle dialog is open.
+    if (st.puzzle === null) { if (input.consume(GAME_CONFIG.controls.reload)) this.reloadKey(); } else input.pressed.delete(GAME_CONFIG.controls.reload);
+    if (input.consume('KeyH')) st.setShowControls(!st.showControls);
 
     this.player.update(dt, this, controls);
     if (controls && input.consume('KeyE')) this.interact();
-    if (controls) this.gadgetInput(); else input.consume(GAME_CONFIG.controls.pulse); // never queue a click while a puzzle is open
+    this.gadgetInput(controls);
     this.pulse.update(dt);
-    if (controls && input.consume('KeyM')) this.store.setSettings({ minimap: !this.settings.minimap });
+    if (controls && input.consume('KeyM')) st.setSettings({ minimap: !this.settings.minimap });
 
     for (const d of this.map.doors) d.anim += ((d.open ? 1 : 0) - d.anim) * Math.min(1, dt * 6);
     this.ai.update(dt, this);
     if (this.over) return;
+    this.proximity = computeProximity(this.ai.dist, this.ai.state !== 'idle' && !this.ai.isDisabled); // a paralysed Minh Du produces no proximity effects
     this.events.update(dt, this);
-    if (this.blackout > 0) { this.blackout -= dt; if (this.blackout <= 0) { this.say('Điện đã trở lại.'); this.audio.powerOn(); } }
+    if (this.blackout > 0) { this.blackout -= dt; if (this.blackout <= 0) { this.say('Power is back.'); this.audio.powerOn(); } }
     if (this.hallDark > 0) this.hallDark -= dt;
 
     for (let i = this.queue.length - 1; i >= 0; i--) if (this.queue[i].t <= this.time) { const q = this.queue.splice(i, 1)[0]; q.fn(); }
@@ -109,15 +129,102 @@ export class GameEngine {
   }
 
   private updateAudio(dt: number) {
-    const p = this.player, ai = this.ai;
+    const p = this.player, ai = this.ai, px = this.proximity;
     this.audio.setListener(p.x, p.camY, p.z, p.yaw);
-    const quiet = ai.state === 'idle' || ai.state === 'disabled';
-    const close = quiet ? 0 : clamp(1 - ai.dist / 16, 0, 1);
     const a = Math.atan2(-(ai.x - p.x), -(ai.z - p.z)) - p.yaw;
-    this.audio.proximity(close * close, -Math.sin(a));
+    this.audio.updateProximity(px, -Math.sin(a));
     this.audio.tension(ai.state === 'chase' ? 1 : ai.hunted === 1 ? 0.5 : this.chapter === 3 ? 0.4 : 0.1);
     this.heartT -= dt;
-    if (this.heartT <= 0 && (ai.state === 'chase' || (ai.dist < 8 && !quiet))) { this.audio.thump(); this.heartT = ai.state === 'chase' ? 0.55 : 0.9; }
+    if (this.heartT <= 0 && px.heartbeatBpm > 0) { this.audio.thump(clamp(px.level / 3 + 0.15, 0, 1)); this.heartT = 60 / px.heartbeatBpm; }
+  }
+
+  // ---------------- backpack ----------------
+  toggleBackpack(open = !this.store.backpackOpen) {
+    if (open === this.store.backpackOpen || this.over) return;
+    this.store.setBackpack(open);
+    this.audio.click();
+    if (open) { releaseLock(); input.moveX = 0; input.moveY = 0; input.touchRun = false; this.pushHud(true); }
+    else requestLock();
+  }
+
+  /** Quick-use of a spare battery on the flashlight (button / R). Explains why when it cannot be used. */
+  useBattery() {
+    if (this.batteryCount <= 0) return this.warn('No spare batteries.');
+    if (this.player.battery >= 99) return this.warn('The flashlight is already fully charged.');
+    this.bag.remove('battery');
+    this.player.battery = Math.min(100, this.player.battery + GAME_CONFIG.flashlight.batteryRestore);
+    this.audio.recharge();
+    this.say(`Flashlight recharged (+${GAME_CONFIG.flashlight.batteryRestore}%).`, 'pickup', 'battery');
+    this.pushHud(true);
+  }
+
+  /** Silent battery swap used by the auto-swap and by the flashlight toggle. Returns true if a battery was used. */
+  reloadFlashlight(): boolean {
+    const p = this.player;
+    if (!this.bag.has('battery') || p.battery >= 100) return false;
+    this.bag.remove('battery');
+    p.battery = Math.min(100, p.battery + GAME_CONFIG.flashlight.batteryRestore);
+    this.audio.recharge(); this.pushHud(true);
+    return true;
+  }
+  onFlashlightDead() {
+    if (GAME_CONFIG.flashlight.autoSwapBattery && this.reloadFlashlight()) { this.player.flashlight = true; this.say('The flashlight died – a spare battery was swapped in.', 'pickup', 'battery'); return; }
+    this.warn('Flashlight is out of power! Find a battery.');
+  }
+
+  /** Loads an energy cell into the Electric Pulse device. Returns false (with a notice) if that is not possible. */
+  loadEnergyCell(): boolean {
+    if (!this.pulse.owned) { this.warn('You need the Electric Pulse device first.'); return false; }
+    if (this.pulse.charges >= this.pulse.max) { this.warn('The device is already fully charged.'); return false; }
+    if (!this.bag.has('energy_cell')) { this.warn('No spare energy cells.'); return false; }
+    this.bag.remove('energy_cell'); this.pulse.addCharge();
+    this.audio.recharge();
+    this.say(`Energy cell loaded: ${this.pulse.charges}/${this.pulse.max} charges.`, 'pickup', 'energy_cell');
+    this.pushHud(true);
+    return true;
+  }
+  /** R key: top up the Electric Pulse device from a spare energy cell if it needs one, otherwise recharge the flashlight. */
+  private reloadKey() {
+    if (this.pulse.owned && this.pulse.charges < this.pulse.max && this.bag.has('energy_cell')) { this.loadEnergyCell(); return; }
+    this.useBattery();
+  }
+
+  /** Fires the Electric Pulse (LMB / touch button). Only ever called while playing with no menu open; failures cost nothing. */
+  usePulse() { if (this.pulse.activate(this)) this.pushHud(true); }
+  /** Reads the pulse control. The click is always drained so it can never be queued up and fire later when a menu closes. */
+  private gadgetInput(controls: boolean) {
+    const fired = input.consume(GAME_CONFIG.controls.pulse);
+    if (fired && controls && this.store.phase === 'playing') this.usePulse();
+  }
+  refreshHud() { this.pushHud(true); }
+
+  /** "Use" from the backpack: works when the item has something to act on in front of you; otherwise explains why not. */
+  useItem(id: EntryId) {
+    if (id === 'battery') { this.useBattery(); return; }
+    if (id === 'energy_cell') { this.loadEnergyCell(); return; }
+    if (id === 'flashlight') { this.player.toggleFlashlight(this); this.pushHud(true); return; }
+    if (id === 'pulse_device') { this.warn(entryInfo(id).needs); return; } // never fires from a menu
+    const def = getItemDef(id);
+    if (def?.category === 'note') return;
+    if (def && (def.category === 'key' || def.category === 'card')) {
+      const t = this.findTarget();
+      if (t?.kind === 'door' && t.door?.keyId === id && t.door.locked) { this.toggleBackpack(false); this.interact(); return; }
+      this.warn(entryInfo(id).needs); return;
+    }
+    const relevant: Record<Exclude<QuestEntryId, 'battery'>, (t: Target) => boolean> = {
+      fuse: (t) => t.kind === 'fusebox',
+      keyfrag: (t) => t.kind === 'gate',
+      phone: (t) => t.kind === 'gate',
+      code: (t) => t.kind === 'gate',
+      idcard: (t) => t.kind === 'terminal' || (t.kind === 'door' && Boolean(t.door?.locked) && !t.door?.keyId),
+    };
+    const q = id as Exclude<QuestEntryId, 'battery'>;
+    if (!relevant[q]) return;
+    const used = id === 'fuse' ? this.inv.get('fuse') === 'used' : false;
+    if (used) return this.warn('You already installed the fuse.');
+    const t = this.findTarget();
+    if (t && relevant[q](t)) { this.toggleBackpack(false); this.interact(); return; }
+    this.warn(entryInfo(id).needs);
   }
 
   // ---------------- doors / noise ----------------
@@ -143,7 +250,7 @@ export class GameEngine {
   // ---------------- interaction ----------------
   findTarget(): Target | null {
     const p = this.player;
-    if (p.hidden) return { kind: 'hide', x: p.x, z: p.z, prompt: '[E] Ra khỏi chỗ trốn' };
+    if (p.hidden) return { kind: 'hide', x: p.x, z: p.z, prompt: '[E] Leave hiding spot' };
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
     let best: Target | null = null, bestScore = -Infinity;
     const consider = (t: Target, range: number) => {
@@ -156,34 +263,34 @@ export class GameEngine {
     };
     for (const d of this.map.doors) {
       const x = toWorld(d.x), z = toWorld(d.y);
-      if (d.gate) consider({ kind: 'gate', x, z, door: d, prompt: this.gateOpen ? 'Cổng đã mở – CHẠY ĐI!' : '[E] Bảng điều khiển cổng thoát hiểm' }, 3.4);
-      else consider({ kind: 'door', x, z, door: d, prompt: d.locked ? this.lockedPrompt(d) : d.open ? '[E] Đóng cửa' : '[E] Mở cửa' }, 2.6);
+      if (d.gate) consider({ kind: 'gate', x, z, door: d, prompt: this.gateOpen ? 'The gate is open – RUN!' : '[E] Exit gate panel' }, 3.4);
+      else consider({ kind: 'door', x, z, door: d, prompt: d.locked ? this.lockedPrompt(d) : d.open ? '[E] Close door' : '[E] Open door' }, 2.6);
     }
     for (const f of this.map.furniture) {
       const base = { x: f.wx + (f.wall === 'e' ? 0.9 : f.wall === 'w' ? -0.9 : 0), z: f.wz + (f.wall === 'n' ? -0.9 : f.wall === 's' ? 0.9 : 0), fur: f };
-      if (f.interact === 'hide') consider({ ...base, kind: 'hide', prompt: '[E] Trốn vào đây' }, 3.0);
-      else if (f.interact === 'board') consider({ ...base, kind: 'board', prompt: '[E] Đọc bảng đen' }, 3.2);
-      else if (f.interact === 'drawer' && !this.inv.has('idcard')) consider({ ...base, kind: 'drawer', prompt: '[E] Mở tủ hồ sơ' }, 3.0);
-      else if (f.interact === 'bookdesk' && !this.inv.has('key1')) consider({ ...base, kind: 'bookdesk', prompt: '[E] Xem cuốn sách trên bàn thủ thư' }, 3.2);
-      else if (f.interact === 'terminal' && !this.inv.has('code')) consider({ ...base, kind: 'terminal', prompt: '[E] Dùng máy tính' }, 3.0);
-      else if (f.interact === 'fusebox' && !this.power) consider({ ...base, kind: 'fusebox', prompt: '[E] Hộp cầu chì' }, 3.0);
+      if (f.interact === 'hide') consider({ ...base, kind: 'hide', prompt: '[E] Hide here' }, 3.0);
+      else if (f.interact === 'board') consider({ ...base, kind: 'board', prompt: '[E] Read blackboard' }, 3.2);
+      else if (f.interact === 'drawer' && !this.inv.has('idcard')) consider({ ...base, kind: 'drawer', prompt: '[E] Open filing cabinet' }, 3.0);
+      else if (f.interact === 'bookdesk' && !this.inv.has('key1')) consider({ ...base, kind: 'bookdesk', prompt: '[E] Examine the old book' }, 3.2);
+      else if (f.interact === 'terminal' && !this.inv.has('code')) consider({ ...base, kind: 'terminal', prompt: '[E] Use computer' }, 3.0);
+      else if (f.interact === 'fusebox' && !this.power) consider({ ...base, kind: 'fusebox', prompt: '[E] Fuse box' }, 3.0);
       if (f.spot) {
         const it = this.items.itemAt(f.spot);
-        if (it) consider({ x: f.wx, z: f.wz, fur: f, kind: 'item', spot: f.spot, item: it, prompt: `[E] Nhặt ${it === 'battery' ? 'Pin' : ITEM_LABEL[it as ItemId]}` }, 3.0);
+        if (it) consider({ x: f.wx, z: f.wz, fur: f, kind: 'item', spot: f.spot, item: it, prompt: `[E] Pick up ${it === 'battery' ? 'Battery' : ITEM_LABEL[it as ItemId]}` }, 3.0);
       }
     }
     for (const w of this.world.items) {
       if (!this.map.hasLOS(p.x, p.z, w.x, w.z)) continue;
       const name = getItemDef(w.type)?.name ?? w.type;
-      consider({ kind: 'item', x: w.x, z: w.z, wid: w.uid, prompt: this.bag.canAdd(w.type) ? `[E] Nhặt ${name}` : `Ba lô đầy – không thể nhặt ${name}` }, 2.6);
+      consider({ kind: 'item', x: w.x, z: w.z, wid: w.uid, prompt: this.bag.canAdd(w.type) ? `[E] Pick up ${name}` : `Backpack full – can't pick up ${name}` }, 2.6);
     }
     return best;
   }
 
   private lockedPrompt(d: Door): string {
-    if (!d.keyId) return '[E] Cửa bị khóa';
-    const name = getItemDef(d.keyId)?.name ?? 'chìa khóa';
-    return this.bag.has(d.keyId) ? `[E] Mở khóa bằng ${name}` : `[E] Cửa khóa – cần ${name}`;
+    if (!d.keyId) return '[E] Locked door';
+    const name = getItemDef(d.keyId)?.name ?? 'key';
+    return this.bag.has(d.keyId) ? `[E] Unlock with ${name}` : `[E] Locked – needs ${name}`;
   }
 
   interact() {
@@ -196,39 +303,39 @@ export class GameEngine {
         const d = t.door!;
         if (d.locked && d.keyId) {
           if (this.bag.has(d.keyId)) this.unlockWithKey(d.keyId);
-          else { this.say(`Cửa bị khóa. Cần ${getItemDef(d.keyId)?.name ?? 'chìa khóa'}.`); this.audio.error(); return; }
+          else { this.warn(`The door is locked. You need the ${getItemDef(d.keyId)?.name ?? 'key'}.`); return; }
         } else if (d.locked) {
-          if (this.inv.has('idcard')) { d.locked = false; this.say('Bạn quẹt thẻ học sinh. Cửa đã mở khóa.'); this.audio.success(); }
-          else { this.say('Cửa bị khóa. Cần thẻ học sinh.'); this.audio.error(); return; }
+          if (this.inv.has('idcard')) { d.locked = false; this.say('You swipe the ID card. The door unlocks.'); this.audio.success(); }
+          else { this.warn('The door is locked. You need a student ID card.'); return; }
         }
         this.setDoor(d, !d.open, 'player');
         break;
       }
-      case 'gate': if (this.gateOpen) this.say('Chạy ra ngoài đi!'); else this.openPuzzle('gate'); break;
+      case 'gate': if (this.gateOpen) this.say('Run for the exit!'); else this.openPuzzle('gate'); break;
       case 'item': this.pickUp(t); break;
       case 'hide': {
-        if (this.ai.state === 'chase' && this.ai.sees && this.ai.dist < 16) { this.say('Không thể trốn – hắn đang nhìn thấy bạn!'); this.audio.error(); return; }
-        p.enterHide(t.fur!, this); this.audio.door(); this.say('Bạn nín thở trong chỗ trốn. Nhấn E để ra.');
+        if (this.ai.state === 'chase' && this.ai.sees && this.ai.dist < 16) { this.warn("You can't hide – he is watching you!"); return; }
+        p.enterHide(t.fur!, this); this.audio.door(); this.say('You hold your breath. Press E to come out.');
         break;
       }
       case 'board':
-        this.addNote(`Mật khẩu tủ giáo viên: ${this.codes.drawer}`);
+        this.addNote(`Filing cabinet code: ${this.codes.drawer}`);
         this.openPuzzle('board');
         break;
       case 'drawer': this.openPuzzle('drawer'); break;
       case 'bookdesk': this.openPuzzle('riddle'); break;
       case 'terminal':
-        if (!this.power || this.blackout > 0) { this.say('Máy tính không có điện.'); this.audio.error(); return; }
-        if (!this.inv.has('idcard')) { this.say('Cần thẻ học sinh để đăng nhập.'); this.audio.error(); return; }
+        if (!this.power || this.blackout > 0) { this.warn('The computer has no power.'); return; }
+        if (!this.inv.has('idcard')) { this.warn('You need a student ID card to log in.'); return; }
         this.openPuzzle('terminal');
         break;
       case 'fusebox':
         if (this.inv.held('fuse')) {
           this.inv.use('fuse'); this.power = true; this.audio.powerOn();
-          this.say('Điện đã được khôi phục! Cả trường sáng đèn... và Minh Đù nghe thấy.');
+          this.say('Power restored! The lights come on... and Minh Du heard it.');
           this.later(1.5, () => this.ai.investigate(t.x, t.z));
           this.updateChapter();
-        } else { this.say('Hộp cầu chì bị trống. Cần tìm một cầu chì.'); this.audio.error(); }
+        } else this.warn('The fuse box is missing a fuse. Find one first.');
         break;
     }
   }
@@ -236,77 +343,47 @@ export class GameEngine {
   private unlockWithKey(keyId: string) {
     for (const d of this.map.doors) if (d.keyId === keyId) d.locked = false;
     this.bag.remove(keyId);
-    this.say(`Đã dùng ${getItemDef(keyId)?.name ?? 'chìa khóa'}. Cửa đã mở khóa.`);
+    this.say(`Used the ${getItemDef(keyId)?.name ?? 'key'}. The door unlocks.`, 'info');
     this.audio.success(); this.pushHud(true);
   }
 
   private playPickup(model: ModelKind, color: number, x: number, y: number, z: number) {
     this.pickupFx.push({ model, color, x, y, z });
     if (this.pickupFx.length > 12) this.pickupFx.shift();
-    this.audio.pickup(); this.player.bumpNoise(15);
   }
 
-  /** Picks up a loose world item into the Backpack (or loads energy straight into the device). */
+  /** Picks up a loose world item into the Backpack (or loads an energy cell straight into the device). */
   private pickWorld(t: Target) {
     const w = this.world.at(t.wid!);
     const def = w && getItemDef(w.type);
     if (!w || !def) return;
     const fx = () => this.playPickup(def.model, def.color, w.x, w.y + 0.3, w.z);
     if (w.type === 'energy_cell' && this.pulse.addCharge()) {
-      this.world.take(w.uid); fx();
-      this.say(`Đã nhặt: ${def.name} – thiết bị ${this.pulse.charges}/${this.pulse.max}`); this.pushHud(true); return;
+      this.world.take(w.uid); fx(); this.audio.pickup(); this.player.bumpNoise(15);
+      this.say(`Picked up: ${def.name} – device ${this.pulse.charges}/${this.pulse.max}`, 'pickup', w.type); this.pushHud(true); return;
     }
-    if (!this.bag.canAdd(w.type)) { this.say(`Ba lô đầy – không thể nhặt ${def.name}.`); this.audio.error(); return; }
+    if (!this.bag.canAdd(w.type)) { this.warn(`Backpack full – can't pick up ${def.name}.`); return; }
     this.world.take(w.uid); this.bag.add(w.type); fx();
+    this.audio.pickup(); this.player.bumpNoise(15);
     if (w.type === 'pulse_device') this.pulse.grant();
-    if (def.category === 'note') this.say(def.text?.() ?? def.name);
-    else this.say(`Đã nhặt: ${def.name}`);
+    if (def.category === 'note') this.say(def.text?.() ?? def.name, 'pickup', w.type);
+    else this.say(`Picked up: ${def.name}`, 'pickup', w.type);
     this.pushHud(true);
   }
 
-  // ---------------- flashlight / pulse helpers ----------------
-  /** Puts a stored battery into the flashlight. */
-  reloadFlashlight(): boolean {
-    const p = this.player;
-    if (!this.bag.has('battery') || p.battery >= 100) return false;
-    this.bag.remove('battery');
-    p.battery = Math.min(100, p.battery + GAME_CONFIG.flashlight.batteryRestore);
-    this.audio.click(); this.pushHud(true);
-    return true;
-  }
-  onFlashlightDead() {
-    if (GAME_CONFIG.flashlight.autoSwapBattery && this.reloadFlashlight()) { this.player.flashlight = true; this.say('Đèn pin tắt – đã thay pin mới.'); return; }
-    this.say('Đèn pin hết pin!'); this.audio.error();
-  }
-  usePulse() { if (this.pulse.activate(this)) this.pushHud(true); }
-  private reloadKey() {
-    if (this.pulse.owned && this.pulse.charges < this.pulse.max && this.bag.has('energy_cell')) {
-      this.bag.remove('energy_cell'); this.pulse.addCharge(); this.audio.click();
-      this.say(`Đã nạp Pin năng lượng: ${this.pulse.charges}/${this.pulse.max}`); this.pushHud(true); return;
-    }
-    if (this.bag.has('flashlight') && this.reloadFlashlight()) { this.say(`Đã thay pin đèn pin: ${Math.round(this.player.battery)}%`); return; }
-    this.say('Không có gì để nạp.'); this.audio.error();
-  }
-  private gadgetInput() {
-    const c = GAME_CONFIG.controls;
-    // The click is always drained; it only fires the pulse when the Backpack panel is closed.
-    if (input.consume(c.pulse) && !this.store.backpackOpen) this.usePulse();
-    if (input.consume(c.reload)) this.reloadKey();
-    if (input.consume(c.backpack)) this.store.toggleBackpack();
-  }
-  refreshHud() { this.pushHud(true); }
-
   private pickUp(t: Target) {
     if (t.wid) { this.pickWorld(t); return; }
-    const spotItem = this.items.itemAt(t.spot!);
-    if (spotItem === 'battery' && !this.bag.canAdd('battery')) { this.say('Ba lô đầy – không thể nhặt Pin.'); this.audio.error(); return; }
-    const item = this.items.collect(t.spot!);
-    if (!item) return;
+    const spot = t.spot!;
+    const peek = this.items.itemAt(spot);
+    if (!peek) return;
+    if (peek === 'battery' && !this.bag.canAdd('battery')) { this.warn(`You can't carry more than ${GAME_CONFIG.backpack.maxBatteries} batteries.`); return; }
+    const item = this.items.collect(spot)!;
     const v = SPOT_VISUAL[item];
     this.playPickup(v.model, v.color, t.x, (t.fur ? KINDS[t.fur.kind].h : 1) + 0.4, t.z);
-    if (item === 'battery') { this.bag.add('battery'); this.say('Đã nhặt: Pin (nhấn R để thay vào đèn pin)'); this.pushHud(true); return; }
+    this.audio.pickup(); this.player.bumpNoise(15);
+    if (item === 'battery') { this.bag.add('battery'); this.say('Picked up: Battery', 'pickup', 'battery'); this.pushHud(true); return; }
     this.inv.add(item);
-    this.say(`Đã nhặt: ${ITEM_LABEL[item]}`);
+    this.say(`Picked up: ${ITEM_LABEL[item]}`, 'pickup', item.startsWith('key') ? 'keyfrag' : item);
     this.updateChapter();
   }
 
@@ -321,41 +398,41 @@ export class GameEngine {
   // ---------------- puzzle callbacks ----------------
   submitDrawer(code: string): boolean {
     if (code === this.codes.drawer) {
-      this.inv.add('idcard'); this.audio.success(); this.say('Ngăn kéo mở ra: bạn lấy được Thẻ học sinh!');
+      this.inv.add('idcard'); this.audio.success(); this.say('The drawer opens: you found a Student ID Card!', 'pickup', 'idcard');
       this.closePuzzle(); this.updateChapter(); return true;
     }
-    this.audio.error(); this.player.bumpNoise(45); this.say('Sai mật khẩu! Ngăn kéo kêu rầm rầm...');
+    this.audio.error(); this.player.bumpNoise(45); this.say('Wrong code! The drawer rattles loudly...', 'warn');
     this.ai.hear(this, this.player.x, this.player.z, 45);
     return false;
   }
   answerRiddle(i: number): boolean {
     if (this.riddleLock > 0) return false;
     if (i === RIDDLES[this.riddleIdx].ok) {
-      this.inv.add('key1'); this.audio.success(); this.say('Cuốn sách mở ra: một Mảnh chìa khóa rơi ra!');
+      this.inv.add('key1'); this.audio.success(); this.say('The book opens: a Key Fragment falls out!', 'pickup', 'keyfrag');
       this.closePuzzle(); this.updateChapter(); return true;
     }
-    this.riddleLock = 3; this.audio.error(); this.player.bumpNoise(55); this.say('Sai rồi! Tiếng động vang khắp thư viện...');
+    this.riddleLock = 3; this.audio.error(); this.player.bumpNoise(55); this.say('Wrong answer! The noise echoes through the library...', 'warn');
     this.ai.hear(this, this.player.x, this.player.z, 55);
     return false;
   }
   confirmTerminal() {
-    this.inv.add('code'); this.addNote(`Mật mã cổng chính: ${this.codes.gate}`);
-    this.audio.success(); this.say('Bạn đã ghi nhớ mật mã cổng chính.');
+    this.inv.add('code'); this.addNote(`Exit gate code: ${this.codes.gate}`);
+    this.audio.success(); this.say('You memorised the exit gate code.', 'pickup', 'code');
     this.closePuzzle(); this.updateChapter();
   }
   /** Returns an error message, or null on success. */
   tryGate(code: string): string | null {
-    if (this.inv.keys() < 3) return `Thiếu mảnh chìa khóa (${this.inv.keys()}/3).`;
-    if (!this.power) return 'Cổng điện tử chưa có nguồn. Hãy lắp cầu chì.';
-    if (!this.inv.has('phone')) return 'Chưa có điện thoại để gọi cứu hộ.';
-    if (code !== this.codes.gate) { this.audio.error(); this.player.bumpNoise(50); this.ai.hear(this, this.player.x, this.player.z, 50); return 'Sai mật mã!'; }
+    if (this.inv.keys() < 3) return `Missing key fragments (${this.inv.keys()}/3).`;
+    if (!this.power) return 'The electronic gate has no power. Install the fuse first.';
+    if (!this.inv.has('phone')) return 'You need a phone to call for rescue.';
+    if (code !== this.codes.gate) { this.audio.error(); this.player.bumpNoise(50); this.ai.hear(this, this.player.x, this.player.z, 50); return 'Wrong code!'; }
     this.gateOpen = true;
     const gate = this.map.doors.find((d) => d.gate)!;
     gate.locked = false; this.setDoor(gate, true, 'player');
     (['key1', 'key2', 'key3'] as ItemId[]).forEach((k) => this.inv.use(k));
     this.audio.ring(); this.audio.siren(true);
     this.later(14, () => this.audio.siren(false));
-    this.say('Cuộc gọi cứu hộ đã được gửi! Cổng đang mở – CHẠY RA NGOÀI!');
+    this.say('Rescue call sent! The gate is opening – RUN!');
     this.ai.alertTo(this.player.x, this.player.z);
     this.closePuzzle(); this.updateChapter();
     return null;
@@ -366,19 +443,19 @@ export class GameEngine {
     const next: 1 | 2 | 3 = this.inv.complete() ? 3 : this.inv.get('fuse') === 'used' ? 2 : 1;
     if (next > this.chapter) {
       this.chapter = next;
-      if (next === 2) this.banner('CHAPTER 2 – HE\'S COMING', 'Điện đã có. Minh Đù không còn đi tuần nữa – hắn đang săn bạn.');
-      if (next === 3) { this.banner('CHAPTER 3 – THE FINAL ESCAPE', 'Bạn đã có đủ đồ. Mở cổng chính ở Sảnh và chạy thoát!'); this.ai.aggro = true; }
+      if (next === 2) this.banner("CHAPTER 2 – HE'S COMING", 'The power is on. Minh Du is no longer patrolling. He is hunting you.');
+      if (next === 3) { this.banner('CHAPTER 3 – THE FINAL ESCAPE', 'You have everything. Open the main gate in the lobby and run!'); this.ai.aggro = true; }
     }
   }
   objective(): string {
     const i = this.inv;
-    if (this.gateOpen) return 'CHẠY RA CỔNG THOÁT HIỂM!';
-    if (i.get('fuse') !== 'used') return i.held('fuse') ? 'Lắp cầu chì vào hộp điện ở Sảnh chính.' : 'Tìm cầu chì điện để khôi phục nguồn.';
-    if (!i.has('idcard')) return 'Tìm mật khẩu và mở tủ hồ sơ ở phòng giáo viên.';
-    if (i.keys() < 3) return `Gom đủ 3 mảnh chìa khóa (${i.keys()}/3).`;
-    if (!i.has('code')) return 'Dùng máy tính ở phòng máy để lấy mật mã cổng.';
-    if (!i.has('phone')) return 'Tìm điện thoại trong phòng bảo vệ.';
-    return 'Mở cổng chính ở Sảnh chính.';
+    if (this.gateOpen) return 'RUN TO THE EXIT GATE!';
+    if (i.get('fuse') !== 'used') return i.held('fuse') ? 'Install the fuse in the fuse box (Main Lobby).' : 'Find a power fuse to restore the electricity.';
+    if (!i.has('idcard')) return "Find the code and open the filing cabinet in the Teachers' Room.";
+    if (i.keys() < 3) return `Collect all 3 key fragments (${i.keys()}/3).`;
+    if (!i.has('code')) return 'Use the Computer Lab terminal to get the gate code.';
+    if (!i.has('phone')) return 'Find a phone in the Security Room.';
+    return 'Open the main gate in the Main Lobby.';
   }
 
   // ---------------- HUD ----------------
@@ -386,16 +463,20 @@ export class GameEngine {
     const p = this.player;
     const snap = this.inv.snapshot();
     const key = JSON.stringify(snap) + this.notes.length + '|' + this.bag.signature();
-    const t = this.store.puzzle ? null : this.findTarget();
+    const t = this.store.puzzle || this.store.backpackOpen ? null : this.findTarget();
     const patch: Parameters<typeof this.store.patchHud>[0] = {
       stamina: Math.round(p.stamina), battery: Math.round(p.battery), noise: Math.round(p.noise),
       flashlight: p.flashlight, hunted: this.ai.hunted, chapter: this.chapter, objective: this.objective(),
       prompt: t ? t.prompt : null, power: this.power && this.blackout <= 0, hidden: Boolean(p.hidden), crouch: p.crouching,
       room: this.map.roomName(this.map.roomAtWorld(p.x, p.z)), time: Math.floor(this.time),
+      bpm: Math.round(this.proximity.heartbeatBpm / 5) * 5,
       hasFlashlight: this.bag.has('flashlight'), aiDisabled: this.ai.isDisabled ? Math.ceil(this.ai.disabledT) : 0,
       pulse: { owned: this.pulse.owned, charges: this.pulse.charges, max: this.pulse.max, ready: this.pulse.ready, cd: this.pulse.cooldown, anim: this.pulse.useAnim, cells: this.bag.count('energy_cell') },
     };
-    if (force || key !== this.invKey) { this.invKey = key; patch.inv = snap; patch.notes = [...this.notes]; patch.bag = this.bag.list(); }
+    if (force || key !== this.invKey) {
+      this.invKey = key; patch.inv = snap; patch.notes = [...this.notes];
+      patch.batteries = this.batteryCount; patch.bag = this.bag.list(); patch.gateCode = this.inv.has('code') ? this.codes.gate : null;
+    }
     this.store.patchHud(patch);
   }
 
@@ -404,9 +485,10 @@ export class GameEngine {
     if (this.over) return;
     this.over = true; this.caughtT = 0;
     this.store.setPuzzle(null);
+    if (this.store.backpackOpen) this.store.setBackpack(false);
     this.audio.siren(false);
     this.player.flashlight = false;
-    if (this.settings.jumpscare) { this.audio.jumpscare(); this.store.setJumpscare(true); }
+    if (this.settings.jumpscare) { this.audio.playCue('jumpscare'); this.store.setJumpscare(true); }
     SaveManager.recordDeath();
   }
   private updateCaught(dt: number) {
@@ -416,10 +498,11 @@ export class GameEngine {
     p.turnToward(ai.x, ai.z, dt, 14);
     p.pitch += (0.12 - p.pitch) * Math.min(1, dt * 6);
     p.eye += (EYE_STAND - 0.1 - p.eye) * Math.min(1, dt * 4);
+    p.y = Math.max(0, p.y - dt * 4);
     const d = Math.hypot(ai.x - p.x, ai.z - p.z);
     if (d > 0.85) { const s = Math.min(5 * dt, d - 0.85) / d; ai.x += (p.x - ai.x) * s; ai.z += (p.z - ai.z) * s; }
     ai.yaw = Math.atan2(-(p.x - ai.x), -(p.z - ai.z));
-    if (this.caughtT > (this.settings.jumpscare ? 1.6 : 0.7) && this.store.phase === 'playing') {
+    if (this.caughtT > (this.settings.jumpscare ? 4.6 : 0.7) && this.store.phase === 'playing') {
       this.store.setJumpscare(false);
       this.store.setPhase('gameover');
       releaseLock();

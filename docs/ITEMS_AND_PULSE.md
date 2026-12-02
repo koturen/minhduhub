@@ -14,14 +14,14 @@ All tunable values live in **`src/game/config.ts`**. Nothing is duplicated elsew
 | `src/game/PulseSystem.ts` | Pulse device: charges, cooldown, activation, ring effects |
 | `src/game/scene/models.ts` | Procedural 3D placeholder models, glow halo, optional `.glb` overrides |
 | `src/game/scene/GadgetFx.tsx` | Expanding pulse rings + first-person device model/animation |
-| `src/game/ui/BackpackUI.tsx` | Backpack row, full Backpack panel (Tab), pulse HUD, flash |
+| ~~`ui/BackpackUI.tsx`~~ | removed in the merge – the original `ui/Backpack.tsx` is the only Backpack UI |
 | `tests/items.test.ts` | New test suite (`npm test`) |
 
 **Modified**
 `GameEngine.ts` (pickup, keys, input, HUD), `MinhDuAI.ts` (Disabled state), `PlayerController.ts` (flashlight rules/config), `MapManager.ts` (key-locked doors), `ItemManager.ts` (battery count from config), `store.ts` (HUD fields), `AudioManager.ts` (pulse sounds), `scene/Dynamic.tsx` (item rendering, disabled look), `scene/Rig.tsx` (flashlight from config), `scene/GameCanvas.tsx`, `ui/HUD.tsx`, `ui/TouchControls.tsx`, `ui/Menus.tsx` (how-to text), `game.css`, `package.json` (`npm test`).
 
 ## Controls
-`E` pick up / interact · `F` flashlight · **Left Mouse Button** fire Electric Pulse (needs pointer lock, i.e. while actually playing; ignored when the Backpack panel, a puzzle, Pause or Settings is open) · `R` load energy cell / battery · `Tab` open Backpack. (Controls are configurable under `controls` in the config: use `'Mouse0'` for the left mouse button or any `KeyboardEvent.code` such as `'KeyQ'`.) The touch Pulse button still works because it sends the same configured control. Touch buttons were added.
+`E` pick up / interact · `F` flashlight · **Left Mouse Button** fire Electric Pulse (needs pointer lock, i.e. while actually playing; ignored when the Backpack, a puzzle, Pause or Settings is open) · `R` load energy cell / battery · `B` or `Tab` open the Backpack. (`controls.pulse` / `controls.reload` in the config: use `'Mouse0'` for the left mouse button or any `KeyboardEvent.code`.) The touch Pulse button still works because it sends the same configured control. Touch buttons were added.
 
 ## How it works
 
@@ -29,7 +29,7 @@ All tunable values live in **`src/game/config.ts`**. Nothing is duplicated elsew
 
 **Backpack.** Stacks (batteries and energy cells stack to 9). `backpack.capacity` limits the number of stacks; when full the prompt reads "Ba lô đầy" and the item stays. The original quest items (key pieces, fuse, ID card, code, phone) still use the existing slots row; the new Backpack row sits above it.
 
-**Spawning.** At game start `WorldItems` flood-fills the map from the player start, then picks floor cells or the tops of ordinary furniture (never walls, doorways, solid furniture, lockers, or the exit zone). Items keep `minItemSpacing` apart, away from the player start (`minPlayerDistance`) and from the furniture-spot items. Flashlight, device, key and card are *guaranteed* and are only placed in the area reachable **without** any locked door, so a required item can never be locked away. Layouts change every playthrough.
+**Spawning.** At game start `WorldItems` flood-fills the map from the player start, then picks floor cells or the tops of ordinary furniture (never walls, doorways, solid furniture, lockers, or the exit zone). Items keep `minItemSpacing` apart, away from the player start (`minPlayerDistance`) and from the furniture-spot items. Flashlight, device, key and card are *guaranteed* and are only placed where they can always be obtained: keys and cards in the area reachable **without** any locked door, other quest items (e.g. the Pulse device in the lab) also behind doors whose key is guaranteed to spawn outside, so a required item can never be locked away. Layouts change every playthrough.
 
 **Keys / doors.** `doorLocks` maps a door id to the item that opens it. By default the Storage room (`key_storage`) and the Computer lab (`card_lab`) are locked. One key opens every door in its group and is used up. The original ID-card lock on the security room is unchanged. Set `doorLocks: {}` to disable key locks completely.
 
@@ -45,7 +45,7 @@ All tunable values live in **`src/game/config.ts`**. Nothing is duplicated elsew
 | Device range, cooldown, immunity | `pulse.range`, `pulse.cooldown`, `pulse.recoveryImmunity` |
 | Item quantities | `spawn.table.<item>.count` = `[min, max]` |
 | Item probabilities | `spawn.table.<item>.chance` (0–1); `spawn.guaranteed` always spawn |
-| Allowed rooms per item | `spawn.table.<item>.rooms` (`'any'` or room keys) |
+| Allowed rooms per item | `spawn.table.<item>.rooms` (`'any'` or room keys, strict). Default: `pulse_device` only in `['lab']` |
 | Forbidden rooms / extra points | `spawn.excludeRooms`, `spawn.extraPoints` (map cells) |
 | Spacing / distance from player | `spawn.minItemSpacing`, `spawn.minPlayerDistance` |
 | On furniture vs floor | `spawn.surfaceChance` |
@@ -57,3 +57,7 @@ All tunable values live in **`src/game/config.ts`**. Nothing is duplicated elsew
 
 ## Tests
 `npm test` runs `map`, `engine` and the new `items` suite: 300 random layouts (valid cells, no overlap, no duplicates, reachable, quest items never behind locks), collecting every item, Backpack and HUD updates, capacity, keys/doors, flashlight, charges (max 3, exactly one per shot), disabled duration and recovery, preserved position/state, and a 10-minute pulse-spam run proving no permanent lock.
+
+
+## After the merge
+The merged game uses the original Backpack panel (`ui/Backpack.tsx`, B / Tab) for every collectible; `Backpack.ts` is only the data store behind it. Spare batteries live in the same stack (`bag` 'battery'); `engine.batteryCount` is a compatibility accessor. The Electric Pulse HUD, the 'Minh Du disabled' timer and the blue flash are in `ui/HUD.tsx`.

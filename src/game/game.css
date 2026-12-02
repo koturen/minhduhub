@@ -1,5 +1,5 @@
 .game-root { position: fixed; inset: 0; z-index: 200; background: #000; color: #e5e5e5; overflow: hidden; user-select: none; -webkit-user-select: none; font-family: system-ui, 'Segoe UI', Roboto, sans-serif; }
-.font-horror { font-family: Anton, 'Anton', 'Anton', sans-serif; letter-spacing: 0.06em; }
+.font-horror { font-family: Impact, 'Arial Black', 'Haettenschweiler', sans-serif; letter-spacing: 0.06em; }
 .glitch { color: #b91c1c; text-shadow: 2px 0 #450a0a, -2px 0 #7f1d1d; animation: glitch 3.2s infinite steps(1); }
 @keyframes glitch {
   0%, 92%, 100% { transform: none; text-shadow: 2px 0 #450a0a, -2px 0 #7f1d1d; }
@@ -24,9 +24,29 @@
 .slot[data-s='held'] { border-color: #fbbf24; color: #fbbf24; box-shadow: 0 0 10px rgba(251,191,36,.4); }
 .slot[data-s='used'] { border-color: #16a34a; color: #4ade80; }
 .slot[data-s='missing'] { color: #52525b; }
+@media (prefers-reduced-motion: reduce) { .glitch, .threat, .jump-face, .pulse-ready { animation: none !important; } .jump-face { transform: scale(1.3); } }
+
+/* ---- electric pulse HUD ---- */
 .pulse-panel { border-color: rgba(61,165,255,.5); }
 .pulse-ready { box-shadow: 0 0 14px rgba(61,165,255,.55); animation: pulseglow 1.4s infinite alternate; }
 @keyframes pulseglow { from { box-shadow: 0 0 6px rgba(61,165,255,.35); } to { box-shadow: 0 0 18px rgba(120,210,255,.8); } }
 .pip { width: .6rem; height: .9rem; border: 1px solid #3f3f46; background: #18181b; }
 .pip[data-on='true'] { border-color: #9fe8ff; background: #3da5ff; box-shadow: 0 0 8px #3da5ff; }
-@media (prefers-reduced-motion: reduce) { .glitch, .threat, .jump-face, .pulse-ready { animation: none !important; } .jump-face { transform: scale(1.3); } }
+
+/* ---- backpack ---- */
+.backpack-backdrop { background: rgba(0,0,0,0); transition: background .22s ease; }
+.backpack-backdrop[data-open='true'] { background: rgba(0,0,0,.68); }
+.backpack-panel { opacity: 0; transform: translateY(14px) scale(.97); transition: opacity .22s ease, transform .22s cubic-bezier(.2,.8,.2,1); }
+.backpack-backdrop[data-open='true'] .backpack-panel { opacity: 1; transform: none; }
+.icon3d-scene { perspective: 600px; display: grid; place-items: center; }
+.icon3d { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .15s ease-out; }
+.icon3d-spin { animation: spin3d 7s linear infinite; }
+.icon3d-layer { position: absolute; inset: 0; backface-visibility: visible; }
+@keyframes spin3d { from { transform: rotateY(0deg) rotateX(-8deg); } to { transform: rotateY(360deg) rotateX(-8deg); } }
+
+/* ---- hud ---- */
+.toast { animation: toast-in .2s ease-out both; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.heart { animation: heartbeat 1s infinite; transform-origin: center; }
+@keyframes heartbeat { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.35); } 24% { transform: scale(1); } 36% { transform: scale(1.2); } 48% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .icon3d-spin, .heart, .toast { animation: none !important; } .backpack-panel, .backpack-backdrop { transition: none; } }

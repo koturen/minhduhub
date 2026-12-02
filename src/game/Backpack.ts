@@ -30,6 +30,12 @@ export class Backpack {
     if (have === n) this.stacks.delete(id); else this.stacks.set(id, have - n);
     return true;
   }
+  /** Forces a stack to exactly n (clamped to the item's max stack). Used for the engine.batteryCount compatibility accessor. */
+  setCount(id: string, n: number) {
+    const max = getItemDef(id)?.maxStack ?? n;
+    const v = Math.max(0, Math.min(max, Math.floor(n)));
+    if (v === 0) this.stacks.delete(id); else this.stacks.set(id, v);
+  }
   list(): BagEntry[] { return [...this.stacks.entries()].map(([id, count]) => ({ id, count })); }
   /** Cheap change-detection key for the HUD. */
   signature() { return this.list().map((e) => `${e.id}:${e.count}`).join('|'); }

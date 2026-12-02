@@ -1,4 +1,4 @@
-import { GAME_CONFIG } from './config';
+import { GAME_CONFIG, keyLabel } from './config';
 import type { GameEngine } from './GameEngine';
 
 export interface PulseRing { t: number; x: number; z: number }
@@ -33,20 +33,22 @@ export class PulseSystem {
 
   check(eng: GameEngine): PulseCheck {
     const c = GAME_CONFIG.pulse, ai = eng.ai, p = eng.player;
-    if (!this.owned) return { ok: false, reason: 'Bạn chưa có Thiết bị Xung điện.' };
-    if (this.charges <= 0) return { ok: false, reason: 'Thiết bị hết năng lượng. Tìm Pin năng lượng rồi nhấn R.' };
-    if (this.cooldown > 0) return { ok: false, reason: 'Thiết bị đang nạp lại...' };
-    if (ai.isDisabled) return { ok: false, reason: 'Minh Đù đã bị vô hiệu hóa rồi.' };
-    if (ai.immuneT > 0) return { ok: false, reason: 'Hắn đang hồi phục – chưa thể tê liệt lại ngay.' };
+    if (eng.player.hidden) return { ok: false, reason: 'You cannot use the device while hiding.' };
+    if (eng.over) return { ok: false, reason: '' };
+    if (!this.owned) return { ok: false, reason: 'You do not have the Electric Pulse device yet.' };
+    if (this.charges <= 0) return { ok: false, reason: `The device is out of energy. Find an energy cell and press ${keyLabel(GAME_CONFIG.controls.reload)}.` };
+    if (this.cooldown > 0) return { ok: false, reason: 'The device is still recharging...' };
+    if (ai.isDisabled) return { ok: false, reason: 'Minh Du is already disabled.' };
+    if (ai.immuneT > 0) return { ok: false, reason: 'He is recovering – he cannot be paralysed again yet.' };
     const inRange = Math.hypot(ai.x - p.x, ai.z - p.z) <= c.range && (!c.requireLineOfSight || eng.map.hasLOS(p.x, p.z, ai.x, ai.z));
-    if (!inRange && !c.allowFireWithoutTarget) return { ok: false, reason: 'Minh Đù ngoài tầm xung. Không tốn năng lượng.' };
+    if (!inRange && !c.allowFireWithoutTarget) return { ok: false, reason: 'Minh Du is out of range. No charge used.' };
     return { ok: true };
   }
 
   /** Fires the pulse. Consumes exactly one charge. Returns false (and consumes nothing) when refused. */
   activate(eng: GameEngine): boolean {
     const chk = this.check(eng);
-    if (!chk.ok) { eng.say(chk.reason); eng.audio.error(); return false; }
+    if (!chk.ok) { if (chk.reason) { eng.say(chk.reason, 'warn'); eng.audio.error(); } return false; }
     const c = GAME_CONFIG.pulse, ai = eng.ai, p = eng.player;
     this.charges -= 1;
     this.cooldown = c.cooldown;
@@ -57,8 +59,8 @@ export class PulseSystem {
     const inRange = Math.hypot(ai.x - p.x, ai.z - p.z) <= c.range && (!c.requireLineOfSight || eng.map.hasLOS(p.x, p.z, ai.x, ai.z));
     if (inRange) {
       ai.disable(c.duration);
-      eng.say(`⚡ Xung điện trúng Minh Đù! Hắn bất động ${c.duration}s. Chạy đi!`);
-    } else eng.say('⚡ Xung điện phát ra nhưng không trúng ai.');
+      eng.say(`⚡ The pulse hits Minh Du! He is frozen for ${c.duration}s. RUN!`);
+    } else eng.say('⚡ The pulse goes off but hits nothing.');
     return true;
   }
 

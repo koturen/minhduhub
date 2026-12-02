@@ -11,16 +11,16 @@ function Modal({ title, children, onClose }: { title: string; children: React.Re
       <div className="w-full max-w-sm space-y-4 border border-red-900 bg-zinc-950/95 p-5 text-sm shadow-2xl">
         <div className="flex items-center justify-between">
           <h2 className="font-horror text-xl text-red-500">{title}</h2>
-          <button className="border border-zinc-700 p-1 hover:border-red-500" onClick={onClose} aria-label="Đóng"><X size={18} /></button>
+          <button className="border border-zinc-700 p-1 hover:border-red-500" onClick={onClose} aria-label="Close"><X size={18} /></button>
         </div>
         {children}
-        <p className="text-xs text-zinc-500">Hắn vẫn đang tuần tra khi bạn làm việc này…</p>
+        <p className="text-xs text-zinc-500">He is still out there while you do this…</p>
       </div>
     </div>
   );
 }
 
-function Keypad({ length, onSubmit, error, label = 'Nhập' }: { length: number; onSubmit: (v: string) => void; error?: string; label?: string }) {
+function Keypad({ length, onSubmit, error, label = 'Enter' }: { length: number; onSubmit: (v: string) => void; error?: string; label?: string }) {
   const [v, setV] = useState('');
   const press = (d: string) => setV((x) => (x.length < length ? x + d : x));
   return (
@@ -29,7 +29,7 @@ function Keypad({ length, onSubmit, error, label = 'Nhập' }: { length: number;
       {error && <p role="alert" className="text-center text-red-400">{error}</p>}
       <div className="grid grid-cols-3 gap-2">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => <button key={d} className="menu-btn !p-2 !tracking-normal" onClick={() => press(d)}>{d}</button>)}
-        <button className="menu-btn !p-2 !tracking-normal" onClick={() => setV('')} aria-label="Xóa hết">C</button>
+        <button className="menu-btn !p-2 !tracking-normal" onClick={() => setV('')} aria-label="Clear">C</button>
         <button className="menu-btn !p-2 !tracking-normal" onClick={() => press('0')}>0</button>
         <button className="menu-btn !bg-red-900 !p-2 !tracking-normal" disabled={v.length !== length} onClick={() => onSubmit(v)} aria-label={label}><Check className="mx-auto" size={18} /></button>
       </div>
@@ -39,12 +39,12 @@ function Keypad({ length, onSubmit, error, label = 'Nhập' }: { length: number;
 
 function Board() {
   const e = getEngine();
-  return <p className="border border-zinc-700 bg-emerald-950/60 p-4 font-mono text-emerald-100">“Hôm nay học bài: SỐ <b className="text-xl text-white">{e?.codes.drawer}</b>.<br />Ai không nhớ sẽ bị gọi lên bảng.”<br /><span className="text-xs text-emerald-300">— Minh Đù (viết sai chính tả 3 chỗ)</span></p>;
+  return <p className="border border-zinc-700 bg-emerald-950/60 p-4 font-mono text-emerald-100">“Today's lesson: NUMBER <b className="text-xl text-white">{e?.codes.drawer}</b>.<br />Anyone who forgets it gets called to the board.”<br /><span className="text-xs text-emerald-300">— Minh Du (3 spelling mistakes)</span></p>;
 }
 
 function Drawer() {
   const [err, setErr] = useState('');
-  return <Keypad length={3} error={err} label="Mở tủ" onSubmit={(v) => { if (!getEngine()?.submitDrawer(v)) setErr('Sai mật khẩu!'); }} />;
+  return <Keypad length={3} error={err} label="Open" onSubmit={(v) => { if (!getEngine()?.submitDrawer(v)) setErr('Wrong code!'); }} />;
 }
 
 function Riddle() {
@@ -53,11 +53,11 @@ function Riddle() {
   const [err, setErr] = useState('');
   return (
     <div className="space-y-3">
-      <p className="text-zinc-200">Cuốn sách cổ chỉ mở khi bạn trả lời đúng:</p>
+      <p className="text-zinc-200">The old book only opens if you answer correctly:</p>
       <p className="border border-zinc-700 bg-black p-3 font-bold">{r.q}</p>
       {err && <p role="alert" className="text-red-400">{err}</p>}
       <div className="grid gap-2">
-        {r.a.map((a, i) => <button key={a} className="menu-btn !tracking-normal" onClick={() => { if (!e?.answerRiddle(i)) setErr('Sai rồi! Chờ vài giây rồi thử lại.'); }}>{a}</button>)}
+        {r.a.map((a, i) => <button key={a} className="menu-btn !tracking-normal" onClick={() => { if (!e?.answerRiddle(i)) setErr('Wrong! Wait a few seconds and try again.'); }}>{a}</button>)}
       </div>
     </div>
   );
@@ -67,8 +67,8 @@ function Terminal() {
   const e = getEngine();
   return (
     <div className="space-y-3">
-      <pre className="overflow-auto border border-emerald-900 bg-black p-3 font-mono text-xs text-emerald-400">{`> ĐĂNG NHẬP: thẻ học sinh ... OK\n> TRUY CẬP: cổng_chính.cfg\n> MÃ MỞ CỔNG: ${e?.codes.gate}\n> CẢNH BÁO: ai đó đang ở gần`}</pre>
-      <button className="menu-btn" onClick={() => e?.confirmTerminal()}>GHI NHỚ MÃ</button>
+      <pre className="overflow-auto border border-emerald-900 bg-black p-3 font-mono text-xs text-emerald-400">{`> LOGIN: student ID card ... OK\n> OPEN: main_gate.cfg\n> GATE CODE: ${e?.codes.gate}\n> WARNING: someone is nearby`}</pre>
+      <button className="menu-btn" onClick={() => e?.confirmTerminal()}>MEMORISE CODE</button>
     </div>
   );
 }
@@ -78,20 +78,20 @@ function Gate() {
   const [err, setErr] = useState('');
   const inv = e?.inv;
   const rows: [string, boolean][] = [
-    [`Mảnh chìa khóa (${inv?.keys() ?? 0}/3)`, (inv?.keys() ?? 0) === 3],
-    ['Điện (cầu chì đã lắp)', Boolean(e?.power)],
-    ['Điện thoại để gọi cứu hộ', Boolean(inv?.has('phone'))],
-    ['Mật mã (nhập bên dưới)', Boolean(inv?.has('code'))],
+    [`Key fragments (${inv?.keys() ?? 0}/3)`, (inv?.keys() ?? 0) === 3],
+    ['Power (fuse installed)', Boolean(e?.power)],
+    ['Phone to call for rescue', Boolean(inv?.has('phone'))],
+    ['Gate code (type it below)', Boolean(inv?.has('code'))],
   ];
   return (
     <div className="space-y-3">
       <ul className="space-y-1">{rows.map(([t, ok]) => <li key={t} className={ok ? 'text-green-400' : 'text-zinc-400'}>{ok ? '✔' : '✖'} {t}</li>)}</ul>
-      <Keypad length={4} error={err} label="Mở cổng" onSubmit={(v) => setErr(e?.tryGate(v) ?? '')} />
+      <Keypad length={4} error={err} label="Open gate" onSubmit={(v) => setErr(e?.tryGate(v) ?? '')} />
     </div>
   );
 }
 
-const TITLES = { board: 'BẢNG ĐEN', drawer: 'TỦ HỒ SƠ', riddle: 'CUỐN SÁCH CỔ', terminal: 'MÁY TÍNH', gate: 'CỔNG THOÁT HIỂM' } as const;
+const TITLES = { board: 'BLACKBOARD', drawer: 'FILING CABINET', riddle: 'OLD BOOK', terminal: 'COMPUTER', gate: 'EXIT GATE' } as const;
 
 export default function PuzzleModal() {
   const puzzle = useGameStore((s) => s.puzzle);

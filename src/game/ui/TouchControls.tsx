@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { BatteryCharging, Flashlight, Hand, Package, Pause, PersonStanding, Radio, Zap } from 'lucide-react';
+import { ArrowUp, Backpack, BatteryCharging, Flashlight, Hand, Pause, PersonStanding, Radio, Zap } from 'lucide-react';
 import { GAME_CONFIG } from '../config';
 import { pauseGame } from '../gameFlow';
 import { input } from '../input';
@@ -44,23 +44,28 @@ function LookPad() {
 
 export default function TouchControls() {
   const crouch = useGameStore((s) => s.hud.crouch);
+  const pulseReady = useGameStore((s) => s.hud.pulse.ready);
   const btn = 'pointer-events-auto grid h-14 w-14 place-items-center rounded-full border border-red-900 bg-black/60 text-zinc-200 active:bg-red-900';
   return (
     <div className="absolute inset-0 z-20">
       <LookPad />
       <Joystick />
-      <button className="pointer-events-auto absolute left-1/2 top-3 grid h-10 w-10 -translate-x-1/2 place-items-center rounded-full border border-zinc-700 bg-black/60" aria-label="Tạm dừng" onClick={pauseGame}><Pause size={18} /></button>
+      <button className="pointer-events-auto absolute left-1/2 top-3 grid h-10 w-10 -translate-x-1/2 place-items-center rounded-full border border-zinc-700 bg-black/60" aria-label="Pause" onClick={pauseGame}><Pause size={18} /></button>
       <div className="pointer-events-none absolute bottom-24 right-4 flex flex-col items-end gap-3">
-        <button className={btn} aria-label="Tương tác" onPointerDown={() => input.pressed.add('KeyE')}><Hand /></button>
         <div className="flex gap-3">
-          <button className={btn} aria-label="Xung điện" onPointerDown={() => input.pressed.add(GAME_CONFIG.controls.pulse)}><Radio /></button>
-          <button className={btn} aria-label="Nạp pin" onPointerDown={() => input.pressed.add(GAME_CONFIG.controls.reload)}><BatteryCharging /></button>
-          <button className={btn} aria-label="Ba lô" onPointerDown={() => input.pressed.add(GAME_CONFIG.controls.backpack)}><Package /></button>
+          <button className={btn} aria-label="Backpack" onPointerDown={() => input.pressed.add('KeyB')}><Backpack /></button>
+          <button className={btn} aria-label="Jump" onPointerDown={() => input.pressed.add('Space')}><ArrowUp /></button>
+          <button className={btn} aria-label="Interact" onPointerDown={() => input.pressed.add('KeyE')}><Hand /></button>
         </div>
         <div className="flex gap-3">
-          <button className={btn} aria-label="Đèn pin" onPointerDown={() => input.pressed.add('KeyF')}><Flashlight /></button>
-          <button className={`${btn} ${crouch ? '!bg-red-900' : ''}`} aria-label="Khom" aria-pressed={crouch} onPointerDown={() => { input.touchCrouch = !input.touchCrouch; }}><PersonStanding /></button>
-          <button className={btn} aria-label="Chạy (giữ)" onPointerDown={() => { input.touchRun = true; }} onPointerUp={() => { input.touchRun = false; }} onPointerLeave={() => { input.touchRun = false; }} onPointerCancel={() => { input.touchRun = false; }}><Zap /></button>
+          {/* Same input code as the left mouse button, so touch and desktop share one activation path (and the same free-failure rules). */}
+          <button className={`${btn} ${pulseReady ? '!border-cyan-400 !text-cyan-200' : ''}`} aria-label="Electric Pulse" onPointerDown={() => input.pressed.add(GAME_CONFIG.controls.pulse)}><Radio /></button>
+          <button className={btn} aria-label="Reload battery or energy cell" onPointerDown={() => input.pressed.add(GAME_CONFIG.controls.reload)}><BatteryCharging /></button>
+        </div>
+        <div className="flex gap-3">
+          <button className={btn} aria-label="Flashlight" onPointerDown={() => input.pressed.add('KeyF')}><Flashlight /></button>
+          <button className={`${btn} ${crouch ? '!bg-red-900' : ''}`} aria-label="Crouch" aria-pressed={crouch} onPointerDown={() => { input.touchCrouch = !input.touchCrouch; }}><PersonStanding /></button>
+          <button className={btn} aria-label="Run (hold)" onPointerDown={() => { input.touchRun = true; }} onPointerUp={() => { input.touchRun = false; }} onPointerLeave={() => { input.touchRun = false; }} onPointerCancel={() => { input.touchRun = false; }}><Zap /></button>
         </div>
       </div>
     </div>

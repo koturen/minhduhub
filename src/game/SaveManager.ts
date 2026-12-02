@@ -1,7 +1,19 @@
 export type Quality = 'low' | 'medium' | 'high';
-export interface Settings { quality: Quality; volume: number; sensitivity: number; brightness: number; jumpscare: boolean; minimap: boolean }
+export interface Settings {
+  quality: Quality;
+  /** Master volume. (Kept under the old key name so existing saved settings still load.) */
+  volume: number; musicVolume: number; sfxVolume: number;
+  sensitivity: number; brightness: number;
+  jumpscare: boolean; minimap: boolean;
+  cameraShake: boolean; screenEffects: boolean; heartbeat: boolean;
+}
 export interface Stats { plays: number; wins: number; deaths: number; bestTime: number | null }
-export const DEFAULT_SETTINGS: Settings = { quality: 'medium', volume: 0.8, sensitivity: 1, brightness: 1, jumpscare: true, minimap: true };
+
+const reducedMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const DEFAULT_SETTINGS: Settings = {
+  quality: 'medium', volume: 0.8, musicVolume: 0.7, sfxVolume: 0.9, sensitivity: 1, brightness: 1,
+  jumpscare: true, minimap: true, cameraShake: !reducedMotion, screenEffects: true, heartbeat: true,
+};
 const KEY = 'minhduhub:escape:v1';
 
 interface Save { settings: Settings; stats: Stats }

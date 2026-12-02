@@ -6,13 +6,13 @@ interface EventDef { id: string; weight: number; cooldown: number; can: (e: Game
 const EVENTS: EventDef[] = [
   {
     id: 'flicker', weight: 3, cooldown: 50, can: () => true,
-    run: (e) => { e.hallDark = rand(8, 13); e.say('Đèn hành lang chập chờn rồi tắt phụt...'); e.audio.powerOff(); },
+    run: (e) => { e.hallDark = rand(8, 13); e.say('The hallway lights flicker, then die...'); e.audio.powerOff(); },
   },
   {
     id: 'steps', weight: 3, cooldown: 40, can: (e) => !e.player.hidden,
     run: (e) => {
       const p = e.player, bx = Math.sin(p.yaw), bz = Math.cos(p.yaw); // behind = +sin, +cos
-      e.say('Có tiếng bước chân ngay phía sau bạn...');
+      e.say('Footsteps right behind you...');
       for (let i = 0; i < 6; i++) {
         const d = 7 - i * 1.0;
         e.later(i * 0.55, () => {
@@ -25,15 +25,15 @@ const EVENTS: EventDef[] = [
   },
   {
     id: 'slam', weight: 3, cooldown: 45, can: (e) => e.nearestClosableDoor(10) !== null,
-    run: (e) => { const d = e.nearestClosableDoor(10); if (d) { e.setDoor(d, false, 'event'); e.say('Một cánh cửa tự động đóng sầm lại!'); } },
+    run: (e) => { const d = e.nearestClosableDoor(10); if (d) { e.setDoor(d, false, 'event'); e.say('A door slams shut by itself!'); } },
   },
   {
     id: 'laugh', weight: 3, cooldown: 60, can: () => true,
-    run: (e) => { e.audio.laugh(); e.say('📢 Tiếng cười của Minh Đù vang lên từ loa trường...'); },
+    run: (e) => { e.audio.laugh(); e.say('📢 Minh Du\'s laughter crackles from the school speakers...'); },
   },
   {
     id: 'shuffle', weight: 2, cooldown: 70, can: () => true,
-    run: (e) => { if (e.items.shuffleOne(e.player.x, e.player.z)) e.say('Có thứ gì đó vừa bị dịch chuyển ở đâu đó...'); },
+    run: (e) => { if (e.items.shuffleOne(e.player.x, e.player.z)) e.say('Something was moved somewhere in the school...'); },
   },
   {
     id: 'appear', weight: 2, cooldown: 90,
@@ -42,12 +42,12 @@ const EVENTS: EventDef[] = [
       const west = e.player.x > 44; // appear at the far end of the hallway
       const x = west ? 5 : 81, z = 31;
       e.ai.teleport(x, z, 'stare');
-      e.say('Minh Đù đang đứng ở cuối hành lang...'); e.audio.stinger();
+      e.say('Minh Du is standing at the end of the hallway...'); e.audio.stinger();
     },
   },
   {
     id: 'blackout', weight: 2, cooldown: 120, can: (e) => e.power && e.blackout <= 0,
-    run: (e) => { e.blackout = rand(14, 20); e.say('Điện toàn trường bị ngắt!'); e.audio.powerOff(); },
+    run: (e) => { e.blackout = rand(14, 20); e.say('The power is cut across the whole school!'); e.audio.powerOff(); },
   },
 ];
 

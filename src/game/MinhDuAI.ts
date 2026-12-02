@@ -37,7 +37,7 @@ export class MinhDuAI {
     this.stuckX = this.x; this.stuckZ = this.z; this.stuckT = 0;
     eng.audio.pulseEnd();
     if (this.pendingAlert) { const [ax, az] = this.pendingAlert; this.pendingAlert = null; this.alertTo(ax, az); }
-    eng.say('Minh Đù cử động trở lại...');
+    eng.say('Minh Du moves again...');
   }
 
   get hunted(): 0 | 1 | 2 { if (this.state === 'disabled') return 0; return this.state === 'chase' ? 2 : this.state === 'suspicious' || this.meter > 0.3 ? 1 : 0; }
@@ -144,7 +144,7 @@ export class MinhDuAI {
   }
 
   private startChase(eng: GameEngine) {
-    if (this.state !== 'chase') { eng.stats.detected++; eng.audio.stinger(); eng.say('Hắn đã thấy bạn! CHẠY ĐI!'); }
+    if (this.state !== 'chase') { eng.stats.detected++; eng.audio.stinger(); eng.say('He spotted you! RUN!'); }
     this.state = 'chase'; this.lostT = 0; this.repathT = 0; this.path = [];
   }
 
@@ -195,7 +195,7 @@ export class MinhDuAI {
     if (p.hidden && this.dist < 2.5 && !this.hideRolled) {
       this.hideT += dt;
       this.faceTowards(p.x, p.z, dt);
-      if (this.hideT > 2) { this.hideRolled = true; if (Math.random() < 0.5) { eng.say('Cánh tủ bật mở!'); eng.die(); return; } }
+      if (this.hideT > 2) { this.hideRolled = true; if (Math.random() < 0.5) { eng.say('The locker door flies open!'); eng.die(); return; } }
     }
     if (this.wait > 0) { this.wait -= dt; this.yaw += Math.sin(eng.time * 2) * dt; return; }
     if (this.pi >= this.path.length) {
@@ -218,7 +218,7 @@ export class MinhDuAI {
     }
     const arrived = this.pi >= this.path.length ? true : this.follow(dt, this.chaseSpeed(eng.chapter));
     if (this.sees && this.dist < 3) this.faceTowards(p.x, p.z, dt);
-    if (this.lostT > 3 || (!this.sees && arrived && this.lostT > 0.5)) { this.beginSearch(this.lastSeen); this.meter = 0.3; eng.say('Hắn mất dấu bạn...'); }
+    if (this.lostT > 3 || (!this.sees && arrived && this.lostT > 0.5)) { this.beginSearch(this.lastSeen); this.meter = 0.3; eng.say('He lost track of you...'); }
   }
 
   /** Walk along the current path. Returns true when the end is reached. */

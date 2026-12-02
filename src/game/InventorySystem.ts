@@ -2,8 +2,8 @@ export type ItemId = 'key1' | 'key2' | 'key3' | 'fuse' | 'idcard' | 'code' | 'ph
 export type ItemState = 'missing' | 'held' | 'used';
 export const ITEM_IDS: ItemId[] = ['key1', 'key2', 'key3', 'fuse', 'idcard', 'code', 'phone'];
 export const ITEM_LABEL: Record<ItemId, string> = {
-  key1: 'Mảnh chìa khóa 1', key2: 'Mảnh chìa khóa 2', key3: 'Mảnh chìa khóa 3',
-  fuse: 'Cầu chì điện', idcard: 'Thẻ học sinh', code: 'Mật mã cổng', phone: 'Điện thoại',
+  key1: 'Key Fragment 1', key2: 'Key Fragment 2', key3: 'Key Fragment 3',
+  fuse: 'Power Fuse', idcard: 'Student ID Card', code: 'Gate Code', phone: 'Phone',
 };
 
 export class InventorySystem {

@@ -2,17 +2,17 @@
 export interface RoomDef { id: number; key: string; name: string; x0: number; y0: number; x1: number; y1: number; floor: number; wall: number }
 
 export const ROOMS: RoomDef[] = [
-  { id: 0, key: 'hall', name: 'Hành lang', x0: 2, y0: 14, x1: 41, y1: 16, floor: 0x55534d, wall: 0x8a877c },
-  { id: 1, key: 'classA', name: 'Phòng học 1A', x0: 2, y0: 3, x1: 11, y1: 12, floor: 0x5c563f, wall: 0x948d70 },
-  { id: 2, key: 'classB', name: 'Phòng học 1B', x0: 13, y0: 3, x1: 22, y1: 12, floor: 0x4a5c52, wall: 0x7a9185 },
-  { id: 3, key: 'teachers', name: 'Phòng giáo viên', x0: 24, y0: 3, x1: 31, y1: 12, floor: 0x674d3d, wall: 0x9c7b66 },
-  { id: 4, key: 'lab', name: 'Phòng máy tính', x0: 33, y0: 3, x1: 41, y1: 12, floor: 0x3e4f5a, wall: 0x6a8799 },
-  { id: 5, key: 'library', name: 'Thư viện', x0: 2, y0: 18, x1: 12, y1: 28, floor: 0x58402f, wall: 0x906b4c },
-  { id: 6, key: 'bath', name: 'Nhà vệ sinh', x0: 14, y0: 18, x1: 19, y1: 23, floor: 0x4f6b6c, wall: 0x8cb3b3 },
-  { id: 7, key: 'storage', name: 'Nhà kho', x0: 21, y0: 18, x1: 26, y1: 23, floor: 0x4a4036, wall: 0x7a695a },
-  { id: 8, key: 'security', name: 'Phòng bảo vệ', x0: 28, y0: 18, x1: 33, y1: 23, floor: 0x43435a, wall: 0x6e6e96 },
-  { id: 9, key: 'lobby', name: 'Sảnh chính', x0: 35, y0: 18, x1: 41, y1: 29, floor: 0x5e5050, wall: 0x927b7b },
-  { id: 10, key: 'exit', name: 'Lối thoát', x0: 37, y0: 31, x1: 39, y1: 32, floor: 0x2f4a2f, wall: 0x4d7a4d },
+  { id: 0, key: 'hall', name: 'Hallway', x0: 2, y0: 14, x1: 41, y1: 16, floor: 0x55534d, wall: 0x8a877c },
+  { id: 1, key: 'classA', name: 'Classroom 1A', x0: 2, y0: 3, x1: 11, y1: 12, floor: 0x5c563f, wall: 0x948d70 },
+  { id: 2, key: 'classB', name: 'Classroom 1B', x0: 13, y0: 3, x1: 22, y1: 12, floor: 0x4a5c52, wall: 0x7a9185 },
+  { id: 3, key: 'teachers', name: "Teachers' Room", x0: 24, y0: 3, x1: 31, y1: 12, floor: 0x674d3d, wall: 0x9c7b66 },
+  { id: 4, key: 'lab', name: 'Computer Lab', x0: 33, y0: 3, x1: 41, y1: 12, floor: 0x3e4f5a, wall: 0x6a8799 },
+  { id: 5, key: 'library', name: 'Library', x0: 2, y0: 18, x1: 12, y1: 28, floor: 0x58402f, wall: 0x906b4c },
+  { id: 6, key: 'bath', name: 'Restroom', x0: 14, y0: 18, x1: 19, y1: 23, floor: 0x4f6b6c, wall: 0x8cb3b3 },
+  { id: 7, key: 'storage', name: 'Storage Room', x0: 21, y0: 18, x1: 26, y1: 23, floor: 0x4a4036, wall: 0x7a695a },
+  { id: 8, key: 'security', name: 'Security Room', x0: 28, y0: 18, x1: 33, y1: 23, floor: 0x43435a, wall: 0x6e6e96 },
+  { id: 9, key: 'lobby', name: 'Main Lobby', x0: 35, y0: 18, x1: 41, y1: 29, floor: 0x5e5050, wall: 0x927b7b },
+  { id: 10, key: 'exit', name: 'Outside', x0: 37, y0: 31, x1: 39, y1: 32, floor: 0x2f4a2f, wall: 0x4d7a4d },
 ];
 // extra carved rectangles: [x0,y0,x1,y1,roomId]
 export const OPENINGS: [number, number, number, number, number][] = [[36, 17, 40, 17, 9]];

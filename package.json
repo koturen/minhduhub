@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "tsx tests/map.test.ts && tsx tests/engine.test.ts && tsx tests/items.test.ts"
+    "test": "tsx tests/map.test.ts && tsx tests/engine.test.ts && tsx tests/proximity.test.ts && tsx tests/features.test.ts && tsx tests/items.test.ts && tsx tests/integration.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",

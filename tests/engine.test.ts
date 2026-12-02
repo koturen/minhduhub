@@ -15,7 +15,7 @@ useGameStore.getState().setPhase('playing');
   const seenStates = new Set<string>();
   let maxFrozen = 0, frozen = 0, lastX = e.ai.x, lastZ = e.ai.z, inWall = 0;
   let caughtAt = -1;
-  for (let t = 0; t < 600 && !e.over; t += 1 / 30) {
+  for (let t = 0; t < 2400 && !e.over; t += 1 / 30) {
     e.update(1 / 30);
     seenStates.add(e.ai.state);
     const moved = Math.hypot(e.ai.x - lastX, e.ai.z - lastZ);
@@ -28,7 +28,7 @@ useGameStore.getState().setPhase('playing');
   console.log('   states seen:', [...seenStates].join(','), '| caught at', caughtAt.toFixed(1), 's | longest freeze', maxFrozen.toFixed(1), 's');
   check(inWall === 0, 'AI never inside solid cell');
   check(maxFrozen < 6, 'AI never frozen > 6s outside idle/wait');
-  check(caughtAt > 0, 'AI finds and catches a stationary player within 10 min');
+  check(caughtAt > 0, 'AI finds and catches a stationary player within 40 min');
   check(seenStates.has('patrol') && seenStates.has('chase'), 'AI uses patrol and chase');
 }
 

@@ -13,6 +13,8 @@ import { WorldItems } from '../src/game/WorldItems';
 let fail = 0;
 const check = (ok: boolean, msg: string) => { if (!ok) { console.log('FAIL', msg); fail++; } else console.log('ok  ', msg); };
 useGameStore.getState().setPhase('playing');
+// The shipped config spawns no loose energy cells (chance 0); these tests exercise them, so enable them for the whole run.
+GAME_CONFIG.spawn.table.energy_cell.chance = 1;
 
 const mulberry = (a: number) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const PX = toWorld(PLAYER_START[0]), PZ = toWorld(PLAYER_START[1]);
@@ -70,11 +72,15 @@ const collectWorld = (e: GameEngine, uid: string): boolean => {
       }
       const critical = cfg.guaranteed.includes(it.type);
       if (critical) {
-        const open = it.onSurface
-          ? [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => w.open[map.idx(cx + dx, cz + dy)] === 1)
-          : w.open[i] === 1;
-        if (!open) bad = `seed ${seed}: ${it.type} (quest) behind a locked door`;
+        const isKey = it.type === 'key_storage' || it.type === 'card_lab';
+        const region = isKey ? w.open : w.safe;
+        const ok = it.onSurface
+          ? [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => region[map.idx(cx + dx, cz + dy)] === 1)
+          : region[i] === 1;
+        if (!ok) bad = `seed ${seed}: ${it.type} (quest) not obtainable`;
       }
+      if (it.type === 'pulse_device' && it.room !== 'lab') bad = `seed ${seed}: pulse_device outside the lab (${it.room})`;
+      if (it.type === 'card_lab' && it.room === 'lab') bad = `seed ${seed}: lab card inside the lab`;
     }
     for (let a = 0; a < w.items.length; a++) for (let b = a + 1; b < w.items.length; b++)
       if (Math.hypot(w.items[a].x - w.items[b].x, w.items[a].z - w.items[b].z) < 0.8) bad = `seed ${seed}: items overlap`;
@@ -97,7 +103,7 @@ const collectWorld = (e: GameEngine, uid: string): boolean => {
   check(e.bag.has('flashlight') && e.bag.has('pulse_device') && e.bag.has('key_storage') && e.bag.has('card_lab'), 'Backpack holds flashlight, device, key and card');
   const hud = useGameStore.getState().hud;
   check(hud.bag.some((b) => b.id === 'key_storage') && hud.hasFlashlight && hud.pulse.owned, 'HUD/Backpack state updated immediately after pickup');
-  check(/Đã nhặt|Tài liệu|Nhật ký|Bảo vệ/.test(toasts()), 'pickup shows a message');
+  check(/Picked up|Manual|Diary|Guard/.test(toasts()), 'pickup shows a message');
   check(e.pickupFx.length > 0, 'pickup visual effect queued for the 3D scene');
   check(e.pulse.owned && e.pulse.charges <= e.pulse.max, 'picking up the device grants it');
   check(getItemDef('key_storage')!.name.length > 0 && getItemDef('card_lab')!.description.length > 0, 'items have name + description');
@@ -109,7 +115,7 @@ const collectWorld = (e: GameEngine, uid: string): boolean => {
   for (const t of types) { const w = e.world.items.find((i) => i.type === t)!; collectWorld(e, w.uid); }
   const left = e.world.items.find((i) => types.includes(i.type));
   check(e.bag.slotsUsed() === 2 && Boolean(left), 'full Backpack refuses the extra pickup and the item stays in the world');
-  if (left) { standNear(e, left.x, left.z, (t) => t.wid === left.uid); check(/đầy/.test(e.findTarget()?.prompt ?? ''), 'prompt says the Backpack is full'); }
+  if (left) { standNear(e, left.x, left.z, (t) => t.wid === left.uid); check(/full/.test(e.findTarget()?.prompt ?? ''), 'prompt says the Backpack is full'); }
 }
 { // furniture-spot battery goes to the Backpack (feature is off by default, so enable it here)
   GAME_CONFIG.spawn.spotBatteries = 3;
@@ -172,25 +178,25 @@ const arena = () => { const e = newEngine(); e.player.x = toWorld(10); e.player.
   const e = arena();
   check(!e.pulse.activate(e) && e.pulse.charges === 0, 'cannot fire without owning the device');
   e.bag.add('pulse_device'); e.pulse.grant();
-  check(e.pulse.charges === 3 && e.pulse.max === 3 && PULSE_DURATION === 30 && GAME_CONFIG.pulse.duration === 30, 'device starts with 3 charges (max 3), PULSE_DURATION = 30');
+  check(e.pulse.charges === 3 && e.pulse.max === 3 && GAME_CONFIG.pulse.duration === PULSE_DURATION, `device starts with 3 charges (max 3), PULSE_DURATION = ${PULSE_DURATION}`);
   check(!e.pulse.addCharge() && e.pulse.charges === 3, 'charges can never exceed the maximum');
   useGameStore.getState().resetHud();
   const pos = [e.ai.x, e.ai.z]; const prev = e.ai.state;
   e.usePulse();
   check(e.pulse.charges === 2, 'activation consumes exactly 1 charge');
   check(useGameStore.getState().hud.pulse.charges === 2, 'HUD shows the new charge count immediately');
-  check(e.ai.state === 'disabled' && e.ai.hunted === 0, 'Minh Đù is Temporarily Disabled');
+  check(e.ai.state === 'disabled' && e.ai.hunted === 0, 'Minh Du is Temporarily Disabled');
   check(e.pulse.rings.length === 1, 'circular pulse effect created');
   // spam while disabled: refused, free, no extension
   let spam = 0; for (let i = 0; i < 50; i++) { step(e, 0.1); if (e.pulse.activate(e)) spam++; }
   check(spam === 0 && e.pulse.charges === 2, 'repeat activations while disabled are refused and cost nothing');
   check(e.ai.x === pos[0] && e.ai.z === pos[1] && !e.over, 'frozen in place and cannot catch the player (even next to him)');
-  e.ai.x = e.player.x + 0.5; e.ai.z = e.player.z; step(e, 3); check(!e.over, 'disabled Minh Đù adjacent to the player does not kill');
+  e.ai.x = e.player.x + 0.5; e.ai.z = e.player.z; step(e, 3); check(!e.over, 'disabled Minh Du adjacent to the player does not kill');
   e.ai.x = pos[0]; e.ai.z = pos[1];
   const left = e.ai.disabledT;
-  check(left > 30 - 8.5 - 0.5 && left < 30 - 8 + 0.5, `timer counts down from ${PULSE_DURATION}s (${left.toFixed(1)}s left after ~8s)`);
+  check(left > PULSE_DURATION - 8.5 - 0.5 && left < PULSE_DURATION - 8 + 0.5, `timer counts down from ${PULSE_DURATION}s (${left.toFixed(1)}s left after ~8s)`);
   let t = 8.1; while (e.ai.isDisabled && t < 60) { step(e, 0.1); t += 0.1; }
-  check(Math.abs(t - 30) < 0.8, `AI wakes after the configured duration (${t.toFixed(1)}s)`);
+  check(Math.abs(t - PULSE_DURATION) < 0.8, `AI wakes after the configured duration (${t.toFixed(1)}s)`);
   check(e.ai.state === prev && e.ai.x === pos[0] && e.ai.z === pos[1], 'position and AI state preserved across the pause');
   e.pulse.cooldown = 0; check(!e.pulse.activate(e) && e.pulse.charges === 2, 'recovery immunity blocks an instant re-lock');
   step(e, GAME_CONFIG.pulse.recoveryImmunity + 0.2);
@@ -223,7 +229,7 @@ const arena = () => { const e = newEngine(); e.player.x = toWorld(10); e.player.
   check(e.pulse.charges === 3 && !e.ai.isDisabled, 'click with no target in range costs no charge');
   e.ai.teleport(pos[0], pos[1], 'patrol');
   input.pressed.add('Mouse0'); e.update(1 / 30);
-  check(e.pulse.charges === 2 && e.ai.isDisabled, 'LMB fires: exactly 1 charge, Minh Đù disabled');
+  check(e.pulse.charges === 2 && e.ai.isDisabled, 'LMB fires: exactly 1 charge, Minh Du disabled');
   input.pressed.add('Mouse0'); e.update(1 / 30);
   check(e.pulse.charges === 2, 'click during cooldown/stun is refused for free (held click cannot drain charges)');
   input.pressed.clear();

@@ -5,7 +5,9 @@ import { getEngine, destroyEngine } from '../engineRef';
 import { audio, pauseGame, resumeGame } from '../gameFlow';
 import { attachInput, detachInput } from '../input';
 import { useGameStore } from '../store';
+import Backpack from './Backpack';
 import HUD from './HUD';
+import ProximityFX from './ProximityFX';
 import { GameOver, Jumpscare, WinScreen } from './Overlays';
 import { Loading, MainMenu, PauseMenu } from './Menus';
 import PuzzleModal from './Puzzles';
@@ -28,13 +30,14 @@ export default function UIManager() {
       const s = useGameStore.getState();
       const locked = Boolean(document.pointerLockElement);
       s.setLocked(locked);
-      if (!locked && wasLocked && s.phase === 'playing' && !s.puzzle) pauseGame();
+      if (!locked && wasLocked && s.phase === 'playing' && !s.puzzle && !s.backpackOpen) pauseGame();
       wasLocked = locked;
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== 'Escape') return;
       const s = useGameStore.getState();
       if (s.phase === 'playing' && s.puzzle) { getEngine()?.closePuzzle(); return; }
+      if (s.phase === 'playing' && s.backpackOpen) { getEngine()?.toggleBackpack(false); return; }
       if (s.phase === 'playing' && !document.pointerLockElement) pauseGame();
       else if (s.phase === 'paused') resumeGame();
     };
@@ -61,7 +64,7 @@ export default function UIManager() {
       {phase === 'menu' && <MainMenu />}
       {phase === 'menu' && toasts.length > 0 && <p role="alert" className="absolute inset-x-0 bottom-6 z-40 mx-auto w-fit max-w-[90%] border border-red-800 bg-black px-3 py-2 text-sm">{toasts[toasts.length - 1].text}</p>}
       {phase === 'loading' && <Loading />}
-      {phase === 'playing' && <><HUD /><PuzzleModal />{touch && <TouchControls />}</>}
+      {phase === 'playing' && <><ProximityFX /><HUD /><Backpack /><PuzzleModal />{touch && <TouchControls />}</>}
       {phase === 'paused' && <PauseMenu />}
       {jumpscare && <Jumpscare />}
       {phase === 'gameover' && <GameOver />}
