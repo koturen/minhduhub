@@ -2,15 +2,24 @@ import { Battery, BatteryCharging, CreditCard, FileText, Flashlight, Key, Packag
 import { GAME_CONFIG, keyLabel } from '../config';
 import { getItemDef } from '../items';
 import { useGameStore } from '../store';
+import type { LucideIcon } from 'lucide-react';
 
 /** Inventory icons by ItemDef.icon. Unknown names fall back to a generic package icon. */
-const ICONS: Record<string, React.ComponentType<{ size?: number }>> = {
-  flashlight: Flashlight, battery: Battery, zap: BatteryCharging, radio: Radio, key: Key, card: CreditCard, note: FileText,
+const ICONS: Record<string, LucideIcon> = {
+  flashlight: Flashlight,
+  battery: Battery,
+  zap: BatteryCharging,
+  radio: Radio,
+  key: Key,
+  card: CreditCard,
+  note: FileText,
 };
+
 export function ItemIcon({ name, size = 18 }: { name: string; size?: number }) {
   const C = ICONS[name] ?? Package;
   return <C size={size} />;
 }
+
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 /** Compact row of Backpack stacks next to the quest-item slots. */
